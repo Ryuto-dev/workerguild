@@ -44,11 +44,11 @@
 | 用途 | 买任务、打赏 | 治理投票（时间衰减、单账号≤15%）+ 分成权重 | 收藏、特权 |
 | 永不 | ❌转账 ❌提现 ❌升值 | ❌消费 ❌交易 ❌转让 | ❌投票 ❌变现 |
 
-完整规则：[docs/COINS.md](docs/COINS.md) · 受表彰的贡献者将获得**先驱系列**荣誉币——正面致敬计算机先驱，背面镌刻你的昵称：
+完整规则：[docs/COINS.md](docs/COINS.md) · 受表彰的贡献者将获颁**共和银币**——军阀银币章法：正面大卫油画《拿破仑翻越阿尔卑斯山》（1801，公有领域），反面嘉禾环抱、镌刻你的 ID：
 
-![荣誉币 — 先驱系列](governance/honor-coins/minted/founder-turing-000001.svg)
+![荣誉币 — 共和银币](governance/honor-coins/minted/founder-000001.svg)
 
-铸造你的荣誉币：`python scripts/make_honor_coin.py --help` · 设计规范：[governance/honor-coins/](governance/honor-coins/)
+铸造你的荣誉币：`python scripts/make_honor_coin.py --nickname "你的ID" --serial 000042` · 设计规范：[governance/honor-coins/](governance/honor-coins/)
 
 ## 快速开始
 

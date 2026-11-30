@@ -10,6 +10,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](
   the honor ledger by time-decayed weights; integer gongfen with largest-remainder conservation.
   Clarified design rule: the 15% single-account cap constrains **voting** weight only, not payout shares.
   Compute-only — real payouts (P1) = this calculation + human approval + licensed payment rails.
+- **Republican Silver honor coins** (warlord-dollar style): aged-silver patina, reeded edge, beaded rings,
+  obverse = *Napoleon Crossing the Alps* (Jacques-Louis David, 1801, public domain; embedded as base64),
+  reverse = grain wreath (嘉禾) around the holder's engraved ID. Replaces the retired Pioneer Series coins.
+- Brand assets under `brand/`: `napoleon.svg` (painting medallion header mark), `flag.svg` (tricolore étendard
+  with Napoleonic bee), `logo.svg` (cockarde & cog), `paintings/napoleon-alps.jpg` (public-domain source).
+- French Revolution identity for the web app: parchment & ink palette, engraved serif (Didot/宋体),
+  tricolor bars, Article I–IV card numbering; language switcher now trilingual (中文 / EN / FR).
 
 ## [0.2.0] - 2026-11-30
 

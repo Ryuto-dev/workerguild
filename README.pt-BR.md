@@ -46,7 +46,7 @@ Dois livros-razão movem a economia:
 | Para quê | comprar tarefas, gorjetas | votos de governança (decaimento temporal, teto de 15 %) + divisão de receita | colecionar, privilégios |
 | Nunca | ❌transferências P2P ❌sacar ❌valorização | ❌gastar ❌negociar ❌transferir | ❌votar ❌monetizar |
 
-Regras completas: [docs/COINS.md](docs/COINS.md). Contribuidores destacados recebem **Honor Coins da Série Pioneiros** — o anverso celebra os pioneiros da computação, o reverso grava o seu apelido. Design: [governance/honor-coins/](governance/honor-coins/)
+Regras completas: [docs/COINS.md](docs/COINS.md). Contribuidores destacados recebem **prata de honra republicana** — estilo dólar dos senhores da guerra: *Napoleão cruzando os Alpes* (David, 1801) no anverso, o seu ID gravado no reverso dentro de uma coroa de espigas. Design: [governance/honor-coins/](governance/honor-coins/)
 
 ## Início rápido
 

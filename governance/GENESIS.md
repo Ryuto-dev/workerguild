@@ -2,8 +2,8 @@
 
 > 日期：2026-11-30 · 状态：模拟期虚拟记账（真实支付上线后按治理文档兑现，见框架 §6.4）
 
-创世人的荣誉币已铸造：**Turing 面 × 昵称「謙壹」背面，编号 № 000001** ——
-[governance/honor-coins/minted/founder-turing-000001.svg](honor-coins/minted/founder-turing-000001.svg)（设计规范见 [honor-coins/README.md](honor-coins/README.md)）。
+创世人的荣誉币已铸造：**正面大卫油画《拿破仑翻越阿尔卑斯山》× 反面「謙壹」ID 嘉禾环抱，编号 № 000001** ——
+[governance/honor-coins/minted/founder-000001.svg](honor-coins/minted/founder-000001.svg)（共和银币·军阀银币章法，设计规范见 [honor-coins/README.md](honor-coins/README.md)）。
 
 ## 荣誉币创世分配
 

@@ -46,7 +46,7 @@ Dos libros contables mueven la economía:
 | Para qué | comprar tareas, propinas | votos de gobernanza (decaimiento temporal, tope 15 %) + reparto de ingresos | coleccionar, privilegios |
 | Nunca | ❌transferencias P2P ❌retirar ❌revalorización | ❌gastar ❌comerciar ❌transferir | ❌votar ❌monetizar |
 
-Reglas completas: [docs/COINS.md](docs/COINS.md). Los contribuyentes distinguidos reciben **Honor Coins de la Serie Pioneros**: el anverso homenajea a los pioneros de la informática, el reverso graba tu apodo. Diseño: [governance/honor-coins/](governance/honor-coins/)
+Reglas completas: [docs/COINS.md](docs/COINS.md). Los contribuyentes distinguidos reciben **plata de honor republicana** — estilo dólar de los señores de la guerra: *Napoleón cruzando los Alpes* (David, 1801) en el anverso, tu ID grabado en el reverso dentro de una corona de espigas. Diseño: [governance/honor-coins/](governance/honor-coins/)
 
 ## Inicio rápido
 

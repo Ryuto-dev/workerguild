@@ -1,85 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 96 96">
   <title>WorkerGuild · 百工 — L'Empereur à Cheval</title>
-  <desc>Primary mark: Napoleon on a rearing horse (after Jacques-Louis David, "Napoleon Crossing the Alps"),
-  rendered as an engraved medallion — ink silhouette, red cape, gold laurel ring, tricolor cockade.</desc>
-
-  <!-- 徽章底 -->
-  <circle cx="80" cy="80" r="76" fill="#F7F2E2" stroke="#8C7340" stroke-width="3"/>
-  <circle cx="80" cy="80" r="70" fill="none" stroke="#8C7340" stroke-width="1"/>
-  <ellipse cx="80" cy="127" rx="40" ry="4" fill="#221F1A" opacity="0.22"/>
-
-  <!-- 马：后蹄踏地、前蹄扬起 -->
-  <path fill="#221F1A" d="
-    M103 88
-    C 100 84 100 88 106 92
-    C 108 98 107 104 105 110
-    L 106 122 L 99 122
-    C 99 115 98 108 96 104
-    C 94 100 92 98 90 96
-    C 84 98 76 98 70 94
-    C 66 91 64 88 64 84
-    L 58 84 L 52 90 L 49 86 L 54 78
-    L 62 78
-    C 64 73 62 68 58 64
-    L 47 52
-    C 45 49 41 50 38 52
-    L 33 58
-    L 39 60
-    C 44 62 49 65 52 69
-    C 55 73 58 76 62 78
-    C 66 76 68 70 70 64
-    C 72 58 76 55 80 54
-    C 86 56 92 62 95 70
-    C 98 76 101 82 103 88 Z"/>
-
-  <!-- 第二条前腿（扬起更早，层次感） -->
-  <path fill="#221F1A" d="M64 82 L 56 72 L 52 76 L 58 86 Z"/>
-
-  <!-- 骑手：拿破仑 -->
-  <g fill="#221F1A">
-    <!-- 躯干 -->
-    <path d="M72 60 C 71 52 73 44 76 39 L 84 41 C 83 48 83 54 82 60 Z"/>
-    <!-- 头 -->
-    <circle cx="79" cy="33" r="5.2"/>
-    <!-- 双角帽 bicorne -->
-    <path d="M67 29 C 72 24 86 24 91 29 C 86 31 72 31 67 29 Z"/>
-    <!-- 指向前方的手臂 -->
-    <path d="M75 42 L 53 28 L 51 32 L 73 47 Z"/>
-    <!-- 执缰手臂 -->
-    <path d="M83 43 L 90 51 L 87 54 L 80 47 Z"/>
-    <!-- 悬垂的腿 -->
-    <path d="M74 60 L 66 68 L 63 74 L 67 76 L 71 70 L 78 64 Z"/>
-  </g>
-
-  <!-- 红氅（大卫名作的红斗篷） -->
-  <path fill="#A6212E" d="
-    M80 40
-    C 92 42 104 48 112 58
-    C 114 64 112 70 107 74
-    C 103 70 100 66 95 64
-    C 90 62 85 60 82 58 Z"/>
-  <path fill="#A6212E" d="M82 58 C 92 62 100 70 104 78 C 99 79 94 77 90 73 C 86 69 83 64 82 58 Z"/>
-
-  <!-- 金色月桂环 -->
-  <g stroke="#8C7340" stroke-width="2" fill="none">
-    <path d="M30 108 Q 26 90 34 74"/>
-    <path d="M130 108 Q 134 90 126 74"/>
-  </g>
-  <g fill="#8C7340">
-    <ellipse cx="29" cy="102" rx="4.4" ry="2" transform="rotate(65 29 102)"/>
-    <ellipse cx="28" cy="94"  rx="4.4" ry="2" transform="rotate(75 28 94)"/>
-    <ellipse cx="29" cy="86"  rx="4.4" ry="2" transform="rotate(85 29 86)"/>
-    <ellipse cx="32" cy="78"  rx="4.4" ry="2" transform="rotate(55 32 78)"/>
-    <ellipse cx="131" cy="102" rx="4.4" ry="2" transform="rotate(-65 131 102)"/>
-    <ellipse cx="132" cy="94" rx="4.4" ry="2" transform="rotate(-75 132 94)"/>
-    <ellipse cx="131" cy="86" rx="4.4" ry="2" transform="rotate(-85 131 86)"/>
-    <ellipse cx="128" cy="78" rx="4.4" ry="2" transform="rotate(-55 128 78)"/>
-  </g>
-
-  <!-- 底部三色徽 cocarde -->
-  <g transform="translate(80 134)">
-    <circle r="9" fill="#A6212E"/>
-    <circle r="6" fill="#F7F2E2"/>
-    <circle r="3.2" fill="#1F3A93"/>
-  </g>
+  <desc>Header mark: Napoleon Crossing the Alps (Jacques-Louis David, 1801, public domain) in a silver-gilt medallion with tricolor cockade.</desc>
+  <circle cx="48" cy="48" r="46" fill="#E8E8E4" stroke="#9A9165" stroke-width="3"/>
+  <circle cx="48" cy="48" r="40.5" fill="none" stroke="#8B8E86" stroke-width="1"/>
+  <clipPath id="m"><circle cx="48" cy="46" r="37"/></clipPath>
+  <image x="11" y="9" width="74" height="74" preserveAspectRatio="xMidYMid slice" clip-path="url(#m)"
+    xlink:href="data:image/jpeg;base64,{b64}" href="data:image/jpeg;base64,{b64}"/>
+  <g transform="translate(48 88)"><circle r="5.5" fill="#A6212E"/><circle r="3.6" fill="#F7F2E2"/><circle r="2" fill="#1F3A93"/></g>
 </svg>

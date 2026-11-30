@@ -1,115 +1,152 @@
-"""Pioneer Series honor coin minter (SVG).
+"""共和银币（Republican Silver）荣誉币铸造器 —— 军阀银币风格。
 
-Obverse: a computing pioneer's monogram crest (name, years, achievement).
-Reverse: the holder's nickname engraved, serial number, coin type, mint date.
+章法（参照民国军阀银币）：
+- 正面：大卫油画《拿破仑翻越阿尔卑斯山》（1801，公有领域）圆形嵌入币心，
+  外环珠圈，上缘「荣 誉 银 币」，下缘「共和二百三十五年」；
+- 反面：嘉禾环抱中央，镌刻持有人 ID、币种类型与编号；
+- 币面：老银包浆（径向渐变 + feTurbulence 斑驳）、齿边、双珠圈。
 
-Usage:
-    python scripts/make_honor_coin.py --pioneer turing --holder founder \
-        --nickname "謙壹" --serial 000001 --type earned
+用法：
+    python scripts/make_honor_coin.py --nickname "謙壹" --serial 000001 --type earned
 
-Coins are pure SVG (no binary assets): diffable, versionable, renderable on GitHub.
-Minting rules live in governance/honor-coins/README.md — script is a renderer, not an authorizer.
+油画以 base64 内嵌，铸出的 SVG 单文件自包含。脚本只是渲染器，不是授权器：
+登记铸造须附治理依据（governance/honor-coins/README.md）。
 """
 import argparse
+import base64
 import datetime as dt
 import re
 import sys
 from pathlib import Path
 from xml.dom import minidom
 
-# 先驱系列（均为已故先驱，肖像版权适合公共致敬；扩展名单走 RFC）
-PIONEERS = {
-    "turing": {"name": "ALAN TURING", "years": "1912–1954", "line": "Father of Computer Science", "initial": "T"},
-    "lovelace": {"name": "ADA LOVELACE", "years": "1815–1852", "line": "The First Programmer", "initial": "A"},
-    "hopper": {"name": "GRACE HOPPER", "years": "1906–1992", "line": "Mother of Compilers", "initial": "G"},
-    "ritchie": {"name": "DENNIS RITCHIE", "years": "1941–2011", "line": "Creator of C and Unix", "initial": "R"},
-}
-
 TYPE_LABELS = {
     "earned": "挣得型 · SOULBOUND",
     "commemorative": "纪念型 · COMMEMORATIVE",
 }
 
+# 大卫原画（公有领域）方形裁剪稿
+PAINTING = Path(__file__).resolve().parent.parent / "brand" / "paintings" / "napoleon-square.jpg"
+PAINTING_CREDIT = "Napoleon Crossing the Alps, Jacques-Louis David, 1801 — public domain"
+
+
+def painting_element(cx: int, cy: int, r: int = 127) -> str:
+    """币心油画：圆形裁剪 + 金环。"""
+    b64 = base64.b64encode(PAINTING.read_bytes()).decode()
+    return f"""
+  <g>
+    <clipPath id="obv{cx}"><circle cx="{cx}" cy="{cy}" r="{r}"/></clipPath>
+    <image x="{cx - r}" y="{cy - r}" width="{2 * r}" height="{2 * r}"
+      preserveAspectRatio="xMidYMid slice" clip-path="url(#obv{cx})"
+      xlink:href="data:image/jpeg;base64,{b64}" href="data:image/jpeg;base64,{b64}"/>
+    <circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="#9A9165" stroke-width="3.5"/>
+    <circle cx="{cx}" cy="{cy}" r="{r + 6}" fill="none" stroke="#8B8E86" stroke-width="1.2"/>
+  </g>"""
+
+# ── 嘉禾（谷穗）环 ──────────────────────────────────────────────────────
+def grain_wreath(cx: int, cy: int) -> str:
+    left_pts = [(-14, 80), (-34, 64), (-50, 44), (-60, 22), (-64, -2), (-62, -26), (-55, -48), (-44, -66)]
+    parts = [
+        f'<path d="M {cx-6} {cy+92} C {cx-60} {cy+70} {cx-85} {cy+10} {cx-68} {cy-58}" '
+        f'stroke="#6F736D" stroke-width="2.4" fill="none"/>',
+        f'<path d="M {cx+6} {cy+92} C {cx+60} {cy+70} {cx+85} {cy+10} {cx+68} {cy-58}" '
+        f'stroke="#6F736D" stroke-width="2.4" fill="none"/>',
+    ]
+    for dx, dy in left_pts:  # 左穗粒
+        tilt = -68 + (dy + 66) * 0.55
+        parts.append(f'<ellipse cx="{cx+dx}" cy="{cy+dy}" rx="6" ry="2.6" fill="#6F736D" transform="rotate({tilt:.0f} {cx+dx} {cy+dy})"/>')
+        parts.append(f'<ellipse cx="{cx-dx}" cy="{cy+dy}" rx="6" ry="2.6" fill="#6F736D" transform="rotate({-tilt:.0f} {cx-dx} {cy+dy})"/>')
+    # 谷芒（须）
+    for dx, dy in left_pts[::2]:
+        parts.append(f'<path d="M {cx+dx-5} {cy+dy-2} l -7 -4" stroke="#8B8E86" stroke-width="1"/>')
+        parts.append(f'<path d="M {cx-dx+5} {cy+dy-2} l 7 -4" stroke="#8B8E86" stroke-width="1"/>')
+    # 底部束带
+    parts.append(f'<path d="M {cx-10} {cy+90} l 10 6 l 10 -6" stroke="#6F736D" stroke-width="2.2" fill="none"/>')
+    parts.append(f'<circle cx="{cx}" cy="{cy+94}" r="2.6" fill="#6F736D"/>')
+    return "\n".join(parts)
+
+
+def coin_face(cx: int, cy: int) -> str:
+    """银币币面基础：包浆盘、齿边、双环。"""
+    return f"""
+  <g>
+    <circle cx="{cx}" cy="{cy}" r="205" fill="url(#ag)" stroke="#7E817A" stroke-width="3"/>
+    <circle cx="{cx}" cy="{cy}" r="197" fill="none" stroke="#8B8E86" stroke-width="5" stroke-dasharray="2.5 3.6"/>
+    <circle cx="{cx}" cy="{cy}" r="188" fill="none" stroke="#9A9D95" stroke-width="1"/>
+    <circle cx="{cx}" cy="{cy}" r="152" fill="none" stroke="#6F736D" stroke-width="5"
+      stroke-dasharray="0.1 9.9" stroke-linecap="round"/>
+    <circle cx="{cx}" cy="{cy}" r="143" fill="none" stroke="#9A9D95" stroke-width="1.2"/>
+    <circle cx="{cx}" cy="{cy}" r="139" fill="#ECEDE8"/>
+    <circle cx="{cx}" cy="{cy}" r="205" fill="#3B3E39" filter="url(#patina)" opacity="0.08"/>
+  </g>"""
+
+
+def coin_svg(nickname: str, serial: str, coin_type: str, date: str) -> str:
+    type_label = TYPE_LABELS[coin_type]
+    nick = esc(nickname)
+    nick_size = 62 if len(nickname) <= 2 else (50 if len(nickname) <= 4 else (38 if len(nickname) <= 8 else 28))
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+  viewBox="0 0 880 460" font-family="Georgia,'Songti SC','STSong','SimSun',serif">
+  <title>WorkerGuild 共和银币 · Republican Silver · {nick} · № {serial}</title>
+  <desc>Warlord-silver style honor coin. Obverse: {PAINTING_CREDIT}, beaded ring,
+  legend 荣誉银币, year 共和二百三十五年. Reverse: grain wreath (嘉禾),
+  holder ID "{nickname}", {type_label}, serial № {serial}, minted {date}.</desc>
+  <defs>
+    <radialGradient id="ag" cx="38%" cy="30%" r="85%">
+      <stop offset="0%" stop-color="#F4F4F1"/>
+      <stop offset="55%" stop-color="#D8DAD4"/>
+      <stop offset="100%" stop-color="#A6A9A2"/>
+    </radialGradient>
+    <filter id="patina" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.55" numOctaves="3" seed="7" result="n"/>
+      <feColorMatrix in="n" type="matrix"
+        values="0 0 0 0 0.36  0 0 0 0 0.35  0 0 0 0 0.31  0 0 0 0.9 0"/>
+    </filter>
+    <path id="aTopL" d="M 55 230 A 165 165 0 0 1 385 230"/>
+    <path id="aBotL" d="M 48 230 A 172 172 0 0 0 392 230"/>
+    <path id="aTopR" d="M 495 230 A 165 165 0 0 1 825 230"/>
+    <path id="aBotR" d="M 488 230 A 172 172 0 0 0 832 230"/>
+  </defs>
+
+  <!-- ═══ 正面：拿破仑骑马 ═══ -->
+  {coin_face(220, 230)}
+  <text font-size="30" fill="#4A4E49" letter-spacing="14" font-weight="500">
+    <textPath xlink:href="#aTopL" href="#aTopL" startOffset="50%" text-anchor="middle">荣 誉 银 币</textPath>
+  </text>
+  <text font-size="19" fill="#4A4E49" letter-spacing="5">
+    <textPath xlink:href="#aBotL" href="#aBotL" startOffset="50%" text-anchor="middle">共和二百三十五年</textPath>
+  </text>
+  <text x="42" y="237" font-size="13" fill="#5A5E58" text-anchor="middle">◆</text>
+  <text x="398" y="237" font-size="13" fill="#5A5E58" text-anchor="middle">◆</text>
+  {painting_element(220, 230)}
+
+  <!-- ═══ 反面：嘉禾环抱 · 持有人 ID ═══ -->
+  {coin_face(660, 230)}
+  <text font-size="17" fill="#4A4E49" letter-spacing="3">
+    <textPath xlink:href="#aTopR" href="#aTopR" startOffset="50%" text-anchor="middle">WORKERGUILD · 百工</textPath>
+  </text>
+  <text font-size="13" fill="#4A4E49" letter-spacing="2">
+    <textPath xlink:href="#aBotR" href="#aBotR" startOffset="50%" text-anchor="middle">行会铸造 · MINTED BY THE GUILD</textPath>
+  </text>
+  <text x="482" y="237" font-size="13" fill="#5A5E58" text-anchor="middle">◆</text>
+  <text x="838" y="237" font-size="13" fill="#5A5E58" text-anchor="middle">◆</text>
+  {grain_wreath(660, 230)}
+  <text x="660" y="164" font-size="12" fill="#5A5E58" letter-spacing="3" text-anchor="middle">{type_label}</text>
+  <text x="660" y="178" font-size="10.5" fill="#8B8E86" letter-spacing="4" text-anchor="middle">持有人 · HOLDER</text>
+  <text x="660" y="{230 + nick_size * 0.36}" font-size="{nick_size}" fill="#3F4440" letter-spacing="6" text-anchor="middle">{nick}</text>
+  <text x="660" y="292" font-size="16" fill="#4A4E49" letter-spacing="3" text-anchor="middle">№ {serial}</text>
+  <text x="660" y="314" font-size="11.5" fill="#8B8E86" letter-spacing="2" text-anchor="middle">{date}</text>
+</svg>
+"""
+
 
 def esc(s: str) -> str:
-    """XML 转义（昵称等用户输入可能包含 & < > 等）。"""
     return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
 
 
-def coin_svg(pioneer_key: str, nickname: str, serial: str, coin_type: str, date: str) -> str:
-    p = PIONEERS[pioneer_key]
-    type_label = TYPE_LABELS[coin_type]
-    nickname, name, line = esc(nickname), esc(p["name"]), esc(p["line"])
-    # 反面昵称做简单的整行缩放（按字符数微调字号，中英文都居中好看）
-    nick_size = 46 if len(nickname) <= 4 else (38 if len(nickname) <= 8 else 30)
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 840 440" font-family="Georgia, 'Times New Roman', serif">
-  <title>WorkerGuild Honor Coin · Pioneer Series · {p["name"]} · {nickname} · #{serial}</title>
-  <desc>Obverse honors {p["name"]} ({p["years"]}, {p["line"]}). Reverse engraved with holder nickname "{nickname}", {type_label}, serial #{serial}, minted {date}.</desc>
-  <defs>
-    <radialGradient id="gold" cx="35%" cy="28%" r="80%">
-      <stop offset="0%" stop-color="#fbe9a6"/>
-      <stop offset="55%" stop-color="#e9c85a"/>
-      <stop offset="100%" stop-color="#b98a1e"/>
-    </radialGradient>
-    <path id="arcTopL" d="M 62 220 A 138 138 0 0 1 338 220"/>
-    <path id="arcBotL" d="M 55 220 A 145 145 0 0 0 345 220"/>
-    <path id="arcTopR" d="M 482 220 A 138 138 0 0 1 758 220"/>
-    <path id="arcBotR" d="M 475 220 A 145 145 0 0 0 765 220"/>
-  </defs>
-
-  <!-- ═══ 正面 OBVERSE：先驱纹章 ═══ -->
-  <g>
-    <circle cx="200" cy="220" r="192" fill="url(#gold)" stroke="#7a5c14" stroke-width="3"/>
-    <circle cx="200" cy="220" r="181" fill="none" stroke="#8a6d1a" stroke-width="2" stroke-dasharray="3 5"/>
-    <circle cx="200" cy="220" r="152" fill="none" stroke="#8a6d1a" stroke-width="1.5"/>
-    <text font-size="17" fill="#6b5210" letter-spacing="2">
-      <textPath xlink:href="#arcTopL" href="#arcTopL" startOffset="50%" text-anchor="middle">WORKERGUILD · 百工</textPath>
-    </text>
-    <text font-size="13" fill="#6b5210" letter-spacing="4">
-      <textPath xlink:href="#arcBotL" href="#arcBotL" startOffset="50%" text-anchor="middle">PIONEER SERIES · 先驱系列</textPath>
-    </text>
-    <text x="106" y="228" font-size="15" fill="#8a6d1a" text-anchor="middle">◆</text>
-    <text x="294" y="228" font-size="15" fill="#8a6d1a" text-anchor="middle">◆</text>
-    <text x="200" y="216" font-size="118" font-weight="bold" fill="#7c5e12" text-anchor="middle">{p["initial"]}</text>
-    <text x="200" y="272" font-size="24" font-weight="bold" fill="#5b4610" letter-spacing="3" text-anchor="middle">{p["name"]}</text>
-    <text x="200" y="296" font-size="16" fill="#6b5210" letter-spacing="1" text-anchor="middle">{p["years"]}</text>
-    <text x="200" y="340" font-size="15" font-style="italic" fill="#6b5210" text-anchor="middle">{p["line"]}</text>
-    <g fill="#8a6d1a">
-      <circle cx="118" cy="338" r="3.5"/><circle cx="132" cy="350" r="2.5"/>
-      <circle cx="282" cy="338" r="3.5"/><circle cx="268" cy="350" r="2.5"/>
-    </g>
-  </g>
-
-  <!-- ═══ 背面 REVERSE：持有人昵称 ═══ -->
-  <g>
-    <circle cx="620" cy="220" r="192" fill="url(#gold)" stroke="#7a5c14" stroke-width="3"/>
-    <circle cx="620" cy="220" r="181" fill="none" stroke="#8a6d1a" stroke-width="2" stroke-dasharray="3 5"/>
-    <circle cx="620" cy="220" r="152" fill="none" stroke="#8a6d1a" stroke-width="1.5"/>
-    <text font-size="15" fill="#6b5210" letter-spacing="2">
-      <textPath xlink:href="#arcTopR" href="#arcTopR" startOffset="50%" text-anchor="middle">HONOR COIN · 荣誉币</textPath>
-    </text>
-    <text font-size="12" fill="#6b5210" letter-spacing="3">
-      <textPath xlink:href="#arcBotR" href="#arcBotR" startOffset="50%" text-anchor="middle">MINTED BY GUILD GOVERNANCE · 行会铸造</textPath>
-    </text>
-    <text x="620" y="152" font-size="15" fill="#5b4610" letter-spacing="2" text-anchor="middle">{type_label}</text>
-    <text x="620" y="178" font-size="11" fill="#8a6d1a" letter-spacing="3" text-anchor="middle">NICKNAME · 持有人昵称</text>
-    <rect x="505" y="190" width="230" height="64" rx="8" fill="none" stroke="#8a6d1a" stroke-width="1.5"/>
-    <rect x="510" y="195" width="220" height="54" rx="6" fill="none" stroke="#8a6d1a" stroke-width="0.8" stroke-dasharray="2 3"/>
-    <text x="620" y="233" font-size="{nick_size}" font-weight="bold" fill="#5b4610" text-anchor="middle">{nickname}</text>
-    <text x="620" y="298" font-size="20" fill="#5b4610" letter-spacing="2" text-anchor="middle">№ {serial} / 1,000,000</text>
-    <text x="620" y="326" font-size="14" fill="#6b5210" text-anchor="middle">{date}</text>
-    <g fill="#8a6d1a">
-      <circle cx="528" cy="292" r="3"/><circle cx="712" cy="292" r="3"/>
-    </g>
-  </g>
-</svg>
-'''
-
-
 def main():
-    ap = argparse.ArgumentParser(description="Mint a Pioneer Series honor coin (SVG).")
-    ap.add_argument("--pioneer", required=True, choices=sorted(PIONEERS), help="obverse pioneer")
-    ap.add_argument("--nickname", required=True, help="holder nickname engraved on the reverse")
+    ap = argparse.ArgumentParser(description="Mint a Republican Silver honor coin (SVG, warlord-dollar style).")
+    ap.add_argument("--nickname", required=True, help="holder ID engraved on the reverse")
     ap.add_argument("--serial", required=True, help="serial number, e.g. 000001")
     ap.add_argument("--type", dest="coin_type", default="earned", choices=["earned", "commemorative"])
     ap.add_argument("--holder", default=None, help="holder slug for the filename (default: derived from nickname)")
@@ -121,14 +158,14 @@ def main():
         sys.exit("serial must be 6 digits, e.g. 000001")
     holder = args.holder or re.sub(r"[^\w-]+", "-", args.nickname.strip().lower()).strip("-") or "holder"
 
-    svg = coin_svg(args.pioneer, args.nickname, args.serial, args.coin_type, args.date)
-    minidom.parseString(svg)  # self-check: well-formed XML
+    svg = coin_svg(args.nickname, args.serial, args.coin_type, args.date)
+    minidom.parseString(svg)  # 自检：良构 XML
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    path = out / f"{holder}-{args.pioneer}-{args.serial}.svg"
+    path = out / f"{holder}-{args.serial}.svg"
     path.write_text(svg, encoding="utf-8")
-    print(f"minted: {path}  ({PIONEERS[args.pioneer]['name']} · {args.nickname} · № {args.serial} · {args.coin_type})")
+    print(f"minted: {path}  ({args.nickname} · № {args.serial} · {args.coin_type})")
 
 
 if __name__ == "__main__":

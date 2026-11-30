@@ -54,12 +54,12 @@ Add tests for your worker to `tests/test_pipeline.py` (see existing examples), t
 
 ## Honor coins for contributors
 
-Merged PRs earn entries in the honor ledger per [governance/GENESIS.md](governance/GENESIS.md). Milestone contributors receive **Pioneer Series** honor coins ([design](governance/honor-coins/)) — computing pioneers on the obverse, your nickname engraved on the reverse.
+Merged PRs earn entries in the honor ledger per [governance/GENESIS.md](governance/GENESIS.md). Milestone contributors receive **Republican Silver** honor coins ([design](governance/honor-coins/)) — *Napoleon Crossing the Alps* on the obverse, your ID engraved on the reverse.
 
 ## 铸造你的荣誉币（趣味）
 
 ```bash
-python scripts/make_honor_coin.py --pioneer lovelace --nickname "你的昵称" --serial 000042
+python scripts/make_honor_coin.py --nickname "YourID" --serial 000042
 ```
 
 ---
@@ -118,10 +118,10 @@ workers/<你的工人id>/
 
 ## 贡献者荣誉币
 
-PR 合并即按 [governance/GENESIS.md](governance/GENESIS.md) 记入荣誉账本；里程碑贡献者将获颁**先驱系列**荣誉币（[设计](governance/honor-coins/)）——正面是计算机先驱，背面镌刻你的昵称。
+PR 合并即按 [governance/GENESIS.md](governance/GENESIS.md) 记入荣誉账本；里程碑贡献者将获颁**共和银币**（军阀银币章法，[设计](governance/honor-coins/)）——正面大卫油画《拿破仑翻越阿尔卑斯山》，背面镌刻你的 ID。
 
 ## 铸造你的荣誉币（趣味）
 
 ```bash
-python scripts/make_honor_coin.py --pioneer lovelace --nickname "你的昵称" --serial 000042
+python scripts/make_honor_coin.py --nickname "你的昵称" --serial 000042
 ```

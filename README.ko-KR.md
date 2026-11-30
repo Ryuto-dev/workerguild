@@ -46,7 +46,7 @@
 | 용도 | 태스크 구매, 팁 | 거버넌스 투표(시간 감쇠, 15% 상한) + 수익 분배 | 수집, 특전 |
 | 절대 | ❌P2P 송금 ❌출금 ❌가치 상승 | ❌소비 ❌거래 ❌양도 | ❌투표 ❌현금화 |
 
-전체 규칙: [docs/COINS.md](docs/COINS.md). 공로를 인정받은 기여자에게는 **파이오니아 시리즈** Honor Coin이 수여됩니다 — 앞면은 컴퓨팅의 선구자들을 기리고, 뒷면에는 당신의 닉네임이 새겨집니다. 디자인: [governance/honor-coins/](governance/honor-coins/)
+전체 규칙: [docs/COINS.md](docs/COINS.md). 공로를 인정받은 기여자에게는 **공화 은화**(군벌 은화 스타일)가 수여됩니다 — 앞면은 다비드의 《알프스를 넘는 나폴레옹》(1801), 뒷면은 곡식 화환에 둘러싸인 당신의 ID가 새겨집니다. 디자인: [governance/honor-coins/](governance/honor-coins/)
 
 ## 빠른 시작
 

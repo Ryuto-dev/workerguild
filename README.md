@@ -44,11 +44,11 @@ Two ledgers run the economy:
 | Use for | buy tasks, tips | governance votes (time-decayed, 15% cap) + revenue share | collect, perks |
 | Never | ❌P2P transfer ❌withdraw ❌appreciation | ❌spend ❌trade ❌transfer | ❌vote ❌monetize |
 
-Full rules: [docs/COINS.md](docs/COINS.md) · Honored contributors receive **Pioneer Series** honor coins — the obverse celebrates computing pioneers, the reverse engraves your nickname:
+Full rules: [docs/COINS.md](docs/COINS.md) · Honored contributors receive **Republican Silver** — warlord-dollar style: *Napoleon Crossing the Alps* (David, 1801, public domain) on the obverse, the holder's ID engraved on the reverse within a grain wreath:
 
-![Honor Coin — Pioneer Series](governance/honor-coins/minted/founder-turing-000001.svg)
+![Honor Coin — Republican Silver](governance/honor-coins/minted/founder-000001.svg)
 
-Mint your own: `python scripts/make_honor_coin.py --help` · Design: [governance/honor-coins/](governance/honor-coins/)
+Mint your own: `python scripts/make_honor_coin.py --nickname "YourID" --serial 000042` · Design: [governance/honor-coins/](governance/honor-coins/)
 
 ## Quickstart
 

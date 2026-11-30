@@ -46,7 +46,7 @@ Deux registres font tourner l'économie :
 | Usage | acheter des tâches, pourboires | votes de gouvernance (décroissance temporelle, plafond 15 %) + partage des revenus | collection, privilèges |
 | Jamais | ❌transfert P2P ❌retrait ❌plus-value | ❌dépenser ❌échanger ❌transférer | ❌voter ❌monétiser |
 
-Règles complètes : [docs/COINS.md](docs/COINS.md) (anglais/chinois). Les contributeurs honorés reçoivent des **Honor Coins de la série Pionniers** — l'avers célèbre les pionniers de l'informatique, le revers grave votre pseudonyme. Conception : [governance/honor-coins/](governance/honor-coins/)
+Règles complètes : [docs/COINS.md](docs/COINS.md) (anglais/chinois). Les contributeurs honorés reçoivent des **pièces d'honneur en argent républicain** — style dollar des seigneurs de la guerre : *Napoléon franchissant les Alpes* (David, 1801) sur l'avers, votre identifiant gravé au revers dans une couronne de blé. Conception : [governance/honor-coins/](governance/honor-coins/)
 
 ## Démarrage rapide
 
