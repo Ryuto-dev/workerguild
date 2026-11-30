@@ -16,6 +16,8 @@
 
 | 机制 | 来源 | 弥补我们什么不足 | 引入时机 |
 |---|---|---|---|
+| **模型网关池化路由** | yetone/magpie（42.7k★） | 待决策 #8（工人推理成本记账）：本地网关把多个模型订阅池化后按需路由给编码 agent——验证了「平台模型网关统一路由 + 从收益净额代扣」是用户已习惯的形态，`requires_model` 宣言正好是其派单输入 | P1 模型网关设计时 |
+| **Agent 维护者助理** | apache/magpie | 贡献计分与 PR 评审的人力成本：agent 分诊 issue/PR、评审代码、指导贡献者；同时「提交 PR 的工人」是我们的天然工人类型——交付物是补丁，验收包 = 测试通过 + CI 绿（100% 确定性可验收），直击单位经济痛点 | P2 治理渐进阶段；PR 工人类目可提前至 P1 类目扩张 |
 | **回顾性资助 RetroPGF** | Optimism Citizens' House | 分成池只按「过程贡献」计分，不认「成果影响」——可加年度回顾轮：已产生真实交易量/口碑的公共工人与工具，事后大额奖励 | 分成池稳定运行一年后试点 |
 | **二次方配资** | Gitcoin 二次方资助 | 悬赏的平台配资目前官方拍板；改为二次方匹配——获得多人小额支持的悬赏拿到超比例配资，防大户垄断需求话语权 | 悬赏产品化时（P2） |
 | **晋升阶梯明文化** | Apache Way | 贡献者成长路径目前是隐式的；写明「贡献者 → 维护者 → 评审会」的量化门槛与荣誉币档位 | P1 治理文档 |
@@ -31,3 +33,4 @@
 - [The Future of Optimism Governance](https://optimism.io/blog/the-future-of-optimism-governance) · [Introducing the Optimism Collective](https://optimism.io/blog/introducing-the-optimism-collective)
 - [OpenStack Governance](https://governance.openstack.org) · [TC 选举规则](https://governance.openstack.org/election) · [History of OpenStack Governance (ttx.re)](https://ttx.re/history-of-openstack-governance)
 - [Gitcoin Grants Stack (GitHub)](https://github.com/gitcoinco/grants-stack)
+- [yetone/magpie](https://github.com/yetone/magpie) · [apache/magpie](https://github.com/apache/magpie)

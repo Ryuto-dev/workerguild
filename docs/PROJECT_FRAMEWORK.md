@@ -516,7 +516,7 @@ stats: {success_rate: 0.97, median_turnaround: 6m, orders: 1204}
 5. monorepo 还是分仓？
 6. 仲裁先行方案：专职仲裁员（快、中心化）还是陪审团（去中心化、慢）？建议 P2 先专职、后引入陪审团。
 7. ~~平台命名~~ 已定：**WorkerGuild · 百工**（github.com/Xiaofango/workerguild）；货币已定名工人币（WorkerCoin）。
-8. 工人推理成本的记账模式：平台模型网关从卖家收益净额代扣（推荐：成本可观测 + 集体谈价 + 防绕台），还是卖家自带 API Key？
+8. 工人推理成本的记账模式：平台模型网关从卖家收益净额代扣（推荐：成本可观测 + 集体谈价 + 防绕台），还是卖家自带 API Key？——参考 yetone/magpie 的池化路由先例（docs/INSPIRATIONS.md）；
 9. 复合大任务的分解编排由贴身助理还是 Router 主导？
 10. 资金合规路径：按任务直付不留余额，还是接入持牌机构做钱包存管？
 11. 供给叙事：短期现实是独立作者而非大厂，GTM 主张是否照此调整？
