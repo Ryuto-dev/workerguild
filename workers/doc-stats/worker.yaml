@@ -1,0 +1,14 @@
+worker_id: doc-stats
+version: 0.1.0
+display_name: 文档统计工
+description: 生成文档统计——字符数、词数（CJK 逐字计）、阅读时长、标题大纲
+capabilities: [markdown, stats]
+runtime: python
+entry: run.py
+pricing:
+  unit: gongfen
+  per_task: 1000000        # 1.00 工人币
+sla:
+  timeout_s: 20
+verify: verify.yaml
+author: founder

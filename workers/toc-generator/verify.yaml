@@ -1,0 +1,5 @@
+# 验收只声明本工人承诺的事：生成/刷新目录。行尾空白等格式问题属于 md-clean 的职责
+rules:
+  - id: output_nonempty
+  - id: markdown_parsable
+  - id: heading_hierarchy

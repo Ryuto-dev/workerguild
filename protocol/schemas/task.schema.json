@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://workerguild.dev/protocol/task.schema.json",
+  "title": "Task Spec",
+  "type": "object",
+  "required": ["task_id", "goal", "worker_id", "input", "budget_gongfen", "deadline_s"],
+  "properties": {
+    "task_id": {"type": "string", "pattern": "^T-[0-9]{8}-[a-z0-9]+$"},
+    "goal": {"type": "string", "minLength": 1},
+    "worker_id": {"type": ["string", "null"]},
+    "input": {
+      "type": "object",
+      "required": ["content"],
+      "properties": {
+        "content": {"type": "string"},
+        "options": {"type": "object"}
+      }
+    },
+    "budget_gongfen": {"type": "integer", "minimum": 0},
+    "deadline_s": {"type": "integer", "minimum": 1},
+    "tags": {"type": "array", "items": {"type": "string"}}
+  }
+}

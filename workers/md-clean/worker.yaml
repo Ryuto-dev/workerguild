@@ -1,0 +1,14 @@
+worker_id: md-clean
+version: 0.1.0
+display_name: Markdown 清洁工
+description: 规范化 Markdown——统一列表符号为 "-"、去除行尾空白、标题前后补空行、收敛多余空行
+capabilities: [markdown, formatting]
+runtime: python
+entry: run.py
+pricing:
+  unit: gongfen
+  per_task: 2000000        # 2.00 工人币
+sla:
+  timeout_s: 30
+verify: verify.yaml
+author: founder

@@ -1,0 +1,7 @@
+rules:
+  - id: output_nonempty
+  - id: markdown_parsable
+  - id: no_trailing_whitespace
+  - id: heading_hierarchy
+  - id: not_regex
+    pattern: '^[ \t]*[*+] '   # 列表符号必须已统一为 "-"

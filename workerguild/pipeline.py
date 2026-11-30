@@ -1,0 +1,151 @@
+"""主线编排：发布 -> 托管 -> 派单 -> 执行 -> 确定性验收 -> 结算/退款 -> 统计。
+
+这就是框架 §13.2 的 v1 主线——一条链路，先跑通再加固。
+"""
+import json
+import sqlite3
+import threading
+import time
+import uuid
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from .ledger import Ledger
+from .models import Task, VerifyRule, WorkerSpec
+from .router import Registry, rank
+from .runner import run_worker
+from .verify import VerifyEngine
+
+
+class Market:
+    def __init__(self, data_dir: str = "state", workers_dir: Optional[str] = None):
+        root = Path(__file__).resolve().parent.parent
+        self.data_dir = Path(data_dir)
+        self.data_dir.mkdir(parents=True, exist_ok=True)
+        self.workers_dir = Path(workers_dir) if workers_dir else root / "workers"
+
+        self.ledger = Ledger(self.data_dir / "ledger.sqlite")
+        self.registry = Registry(self.workers_dir)
+        self.verify_engine = VerifyEngine()
+        self._lock = threading.Lock()
+
+        self.stats_conn = sqlite3.connect(str(self.data_dir / "stats.sqlite"), check_same_thread=False)
+        self.stats_conn.execute(
+            "CREATE TABLE IF NOT EXISTS worker_stats("
+            "worker_id TEXT PRIMARY KEY, runs INTEGER DEFAULT 0, success INTEGER DEFAULT 0, total_latency_s REAL DEFAULT 0)"
+        )
+        self.stats_conn.commit()
+
+        self.tasks_conn = sqlite3.connect(str(self.data_dir / "tasks.sqlite"), check_same_thread=False)
+        self.tasks_conn.execute(
+            "CREATE TABLE IF NOT EXISTS tasks("
+            "task_id TEXT PRIMARY KEY, ts REAL, state TEXT, worker_id TEXT, goal TEXT, budget INTEGER, result TEXT, verify TEXT)"
+        )
+        self.tasks_conn.commit()
+
+    # ---- 统计 ---------------------------------------------------------------
+    def get_stats(self) -> Dict[str, Dict[str, float]]:
+        rows = self.stats_conn.execute("SELECT worker_id, runs, success, total_latency_s FROM worker_stats").fetchall()
+        return {r[0]: {"runs": r[1], "success": r[2], "total_latency_s": r[3]} for r in rows}
+
+    def _bump(self, worker_id: str, success: bool, latency: float) -> None:
+        with self._lock:
+            self.stats_conn.execute(
+                "INSERT INTO worker_stats(worker_id, runs, success, total_latency_s) VALUES(?,1,?,?) "
+                "ON CONFLICT(worker_id) DO UPDATE SET runs=runs+1, success=success+?, total_latency_s=total_latency_s+?",
+                (worker_id, int(success), latency, int(success), latency),
+            )
+            self.stats_conn.commit()
+
+    # ---- 持久化 -------------------------------------------------------------
+    def _save_task(self, t: Task) -> None:
+        with self._lock:
+            self.tasks_conn.execute(
+                "INSERT OR REPLACE INTO tasks VALUES(?,?,?,?,?,?,?,?)",
+                (
+                    t.task_id,
+                    time.time(),
+                    t.state,
+                    t.worker_id,
+                    t.goal,
+                    t.budget_gongfen,
+                    json.dumps(t.result, ensure_ascii=False),
+                    json.dumps(t.verify_report, ensure_ascii=False),
+                ),
+            )
+            self.tasks_conn.commit()
+
+    # ---- 主线 ---------------------------------------------------------------
+    def submit(
+        self,
+        goal: str,
+        content: str,
+        worker_id: Optional[str] = None,
+        buyer: str = "buyer_demo",
+        options: Optional[Dict[str, Any]] = None,
+        task_tags: Optional[List[str]] = None,
+    ) -> Task:
+        options = options or {}
+
+        # 1. 派单：指名 or 自动（Router v0）
+        if worker_id:
+            if worker_id not in self.registry.workers:
+                raise ValueError(f"未知工人: {worker_id}")
+            chosen: WorkerSpec = self.registry.workers[worker_id]
+        else:
+            ranked = rank(list(self.registry.workers.values()), self.get_stats(), task_tags)
+            if not ranked:
+                raise ValueError("没有能接此任务的工人（v0 的降级：转 GitHub Issues 悬赏看板，见框架 §13.3）")
+            chosen = ranked[0]
+
+        task = Task(
+            task_id=f"T-{time.strftime('%Y%m%d')}-{uuid.uuid4().hex[:6]}",
+            goal=goal,
+            worker_id=chosen.worker_id,
+            input={"content": content, "options": options},
+            budget_gongfen=chosen.price_gongfen,
+        )
+
+        # 2. 托管：发布即冻结，验收通过才结算
+        self.ledger.hold(task.task_id, buyer, task.budget_gongfen)
+        task.state = "ESCROWED"
+        self._save_task(task)
+
+        # 3. 执行（子进程 + 超时）
+        task.state = "RUNNING"
+        payload = {"task_id": task.task_id, "worker_id": chosen.worker_id, "input": task.input}
+        t0 = time.time()
+        result = run_worker(chosen, payload)
+        latency = time.time() - t0
+        task.result = result
+
+        # 4. 验收：工人失败直接退款；成功则跑确定性验收包
+        task.state = "VERIFYING"
+        if not result.get("ok"):
+            report = {
+                "passed": False,
+                "results": [{"id": "worker_ok", "passed": False, "detail": result.get("error", "工人未成功")}],
+                "note": "工人执行失败 -> 托管款全额退回",
+            }
+        else:
+            rules = VerifyRule.load(chosen.dir / chosen.verify_file)
+            # 产出约定（protocol/verify-spec.md）：文本工人包一层 output.content；结构化工人直接输出对象
+            out = result.get("output")
+            if isinstance(out, dict) and isinstance(out.get("content"), str):
+                payload = out["content"]
+            else:
+                payload = out
+            ctx = {"input": task.input, "output_payload": payload}
+            report = self.verify_engine.run(rules, ctx)
+        task.verify_report = report
+
+        # 5. 结算 / 退款 + 统计
+        if report["passed"]:
+            self.ledger.settle(task.task_id, f"author:{chosen.author}", commission_rate=0.0)
+            task.state = "SETTLED"
+        else:
+            self.ledger.refund(task.task_id, buyer)
+            task.state = "REFUNDED"
+        self._bump(chosen.worker_id, report["passed"], latency)
+        self._save_task(task)
+        return task

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://workerguild.dev/protocol/verify.schema.json",
+  "title": "Verify Spec",
+  "type": "object",
+  "properties": {
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "output_nonempty", "markdown_parsable", "no_trailing_whitespace",
+              "heading_hierarchy", "not_regex", "frontmatter_valid",
+              "json_has_keys", "numbers_positive", "length_ratio", "contains_all"
+            ]
+          },
+          "pattern": {"type": "string"},
+          "required_keys": {"type": "array", "items": {"type": "string"}},
+          "keys": {"type": "array", "items": {"type": "string"}},
+          "minimum": {"type": "number", "minimum": 0},
+          "maximum": {"type": "number", "exclusiveMinimum": 0},
+          "terms": {"type": "array", "items": {"type": "string"}},
+          "from_input": {"type": "string"}
+        }
+      }
+    },
+    "judge": {"type": ["object", "null"]}
+  }
+}

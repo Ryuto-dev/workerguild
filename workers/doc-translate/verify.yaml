@@ -1,0 +1,6 @@
+# 术语级 contains_all 需任务级规则覆盖，P1 引入（protocol/verify-spec.md 扩展路径）
+rules:
+  - id: output_nonempty
+  - id: length_ratio
+    minimum: 0.2
+    maximum: 4.0

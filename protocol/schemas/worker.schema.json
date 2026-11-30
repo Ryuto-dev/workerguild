@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://workerguild.dev/protocol/worker.schema.json",
+  "title": "Worker Spec",
+  "type": "object",
+  "required": ["worker_id", "version", "capabilities", "runtime", "entry", "pricing", "sla", "verify", "author"],
+  "properties": {
+    "worker_id": {"type": "string", "pattern": "^[a-z0-9-]+$"},
+    "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "display_name": {"type": "string"},
+    "description": {"type": "string"},
+    "capabilities": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+    "runtime": {"type": "string", "enum": ["python"]},
+    "entry": {"type": "string"},
+    "pricing": {
+      "type": "object",
+      "required": ["unit", "per_task"],
+      "properties": {
+        "unit": {"type": "string", "enum": ["gongfen"]},
+        "per_task": {"type": "integer", "minimum": 0}
+      }
+    },
+    "sla": {
+      "type": "object",
+      "required": ["timeout_s"],
+      "properties": {"timeout_s": {"type": "integer", "minimum": 1}}
+    },
+    "verify": {"type": "string"},
+    "author": {"type": "string"}
+  }
+}

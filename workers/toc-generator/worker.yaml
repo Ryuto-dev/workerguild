@@ -1,0 +1,14 @@
+worker_id: toc-generator
+version: 0.1.0
+display_name: 目录生成工
+description: 依据 H2-H6 标题生成/刷新 Markdown 目录（GitHub 锚点风格），插入到首个 H1 之后
+capabilities: [markdown, toc]
+runtime: python
+entry: run.py
+pricing:
+  unit: gongfen
+  per_task: 1500000        # 1.50 工人币
+sla:
+  timeout_s: 20
+verify: verify.yaml
+author: founder

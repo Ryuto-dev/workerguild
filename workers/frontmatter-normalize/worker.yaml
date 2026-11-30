@@ -1,0 +1,14 @@
+worker_id: frontmatter-normalize
+version: 0.1.0
+display_name: Frontmatter 规范工
+description: 为 Markdown 文档补齐并规范化 YAML frontmatter（title 取首个 H1，date 取当日，可由 options 覆盖）
+capabilities: [markdown, metadata]
+runtime: python
+entry: run.py
+pricing:
+  unit: gongfen
+  per_task: 2500000        # 2.50 工人币
+sla:
+  timeout_s: 30
+verify: verify.yaml
+author: founder

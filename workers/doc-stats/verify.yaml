@@ -1,0 +1,5 @@
+rules:
+  - id: json_has_keys
+    keys: [chars, words, reading_minutes, heading_count]
+  - id: numbers_positive
+    keys: [chars, words, reading_minutes]

@@ -1,0 +1,6 @@
+rules:
+  - id: output_nonempty
+  - id: markdown_parsable
+  - id: no_trailing_whitespace
+  - id: frontmatter_valid
+    required_keys: [title, date]
