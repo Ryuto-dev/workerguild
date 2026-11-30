@@ -161,9 +161,9 @@ h1{font:500 27px/1.15 var(--serif);margin:0;letter-spacing:.5px}
   font:500 12.5px var(--sans);cursor:pointer;letter-spacing:.5px}
 .langs button.on{background:var(--bleu);color:#F7F2E2}
 
-.tricolore{display:flex;height:5px;border-radius:3px;overflow:hidden;margin:20px 0 22px}
-.tricolore span{flex:1}
-.tricolore .b{background:var(--bleu)} .tricolore .w{background:#F7F2E2;border-top:1px solid var(--line);border-bottom:1px solid var(--line)} .tricolore .r{background:var(--rouge)}
+.rule{display:flex;align-items:center;gap:12px;margin:20px 0 22px}
+.rule .ln{flex:1;height:3px;border-top:1px solid var(--gold);border-bottom:1px solid var(--line)}
+.rule .dm{color:var(--gold);font-size:12px;line-height:1}
 
 .flow{display:flex;flex-wrap:wrap;gap:7px;align-items:center;color:var(--muted);font-size:12.5px;margin:0 0 20px}
 .flow .pill{border:1px solid var(--line);border-radius:999px;padding:3px 12px;background:var(--card)}
@@ -223,7 +223,6 @@ footer{color:var(--gold);font-size:11.5px;letter-spacing:1.2px;text-align:center
     </div>
   </div>
   <div class="head-r">
-    <img src="/brand/flag.svg" alt="drapeau">
     <div class="langs">
       <button id="lg-zh" onclick="setLang('zh')">中文</button>
       <button id="lg-en" onclick="setLang('en')">EN</button>
@@ -232,7 +231,7 @@ footer{color:var(--gold);font-size:11.5px;letter-spacing:1.2px;text-align:center
   </div>
 </header>
 
-<div class="tricolore"><span class="b"></span><span class="w"></span><span class="r"></span></div>
+<div class="rule"><span class="ln"></span><span class="dm">◆</span><span class="ln"></span></div>
 <div class="flow" id="flowbar"></div>
 
 <div class="card" id="userbar">
@@ -290,7 +289,7 @@ Trailing spaces right here
   </div>
 </div>
 
-<div class="tricolore" style="margin-top:8px"><span class="b"></span><span class="w"></span><span class="r"></span></div>
+<div class="rule" style="margin-top:8px"><span class="ln"></span><span class="dm">◆</span><span class="ln"></span></div>
 <footer data-i18n="footer"></footer>
 </div>
 
