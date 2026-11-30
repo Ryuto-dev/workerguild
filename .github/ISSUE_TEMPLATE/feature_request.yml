@@ -1,0 +1,37 @@
+name: "✨ Feature request"
+description: Suggest an idea for workers, verification or governance
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which area?
+      options:
+        - Worker / marketplace
+        - Verify rules / acceptance DSL
+        - Ledger / settlement
+        - Router / dispatch
+        - Governance / honor coins
+        - Docs / i18n
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+      description: What pain are you feeling? Link to framework section if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope check
+      description: We follow data-gated scope cuts (framework §13). Is this a P0/P1 mainline item, or should it have a degraded stand-in first?
+      options:
+        - label: "This fits the current roadmap phase"
+          required: true

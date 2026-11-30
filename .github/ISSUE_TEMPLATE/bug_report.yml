@@ -1,0 +1,32 @@
+name: "🐛 Bug report"
+description: Something in the engine, workers or web form is not working
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Also tell us what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. python scripts/demo.py
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      placeholder: "OS: Windows 11 / Python: 3.12.8 / install method: pip -e"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / verify report
+      description: Paste the task's verify report or stack trace if any.

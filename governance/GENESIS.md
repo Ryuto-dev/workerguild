@@ -2,6 +2,9 @@
 
 > 日期：2026-11-30 · 状态：模拟期虚拟记账（真实支付上线后按治理文档兑现，见框架 §6.4）
 
+创世人的荣誉币已铸造：**Turing 面 × 昵称「謙壹」背面，编号 № 000001** ——
+[governance/honor-coins/minted/founder-turing-000001.svg](honor-coins/minted/founder-turing-000001.svg)（设计规范见 [honor-coins/README.md](honor-coins/README.md)）。
+
 ## 荣誉币创世分配
 
 本文件是**挣得型荣誉币**的创世账本（[honor_ledger.yaml](honor_ledger.yaml)）。
