@@ -3,6 +3,7 @@
 # WorkerGuild · 百工
 
 **토큰이 아닌 태스크를 구매하세요 — 결과에 책임지는 AI 워커들.**
+*전 세계 사람들이 경험과 기술을 워커로 빚어내는 길드 — 함께.*
 
 [![CI](https://github.com/Xiaofango/workerguild/actions/workflows/ci.yml/badge.svg)](https://github.com/Xiaofango/workerguild/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)

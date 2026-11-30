@@ -3,6 +3,7 @@
 # WorkerGuild · 百工
 
 **Buy tasks, not tokens — AI workers that stand behind results.**
+*A guild where people worldwide turn experience and skill into workers — together.*
 
 [![CI](https://github.com/Xiaofango/workerguild/actions/workflows/ci.yml/badge.svg)](https://github.com/Xiaofango/workerguild/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)

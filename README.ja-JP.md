@@ -3,6 +3,7 @@
 # WorkerGuild · 百工
 
 **トークンではなくタスクを買う——結果に責任を持つ AI ワーカーたち。**
+*世界中の人が経験とスキルをワーカーに鋳込むギルド——共に。*
 
 [![CI](https://github.com/Xiaofango/workerguild/actions/workflows/ci.yml/badge.svg)](https://github.com/Xiaofango/workerguild/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)

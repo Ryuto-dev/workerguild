@@ -3,6 +3,7 @@
 # WorkerGuild · 百工
 
 **Compra tareas, no tokens — trabajadores de IA que responden por sus resultados.**
+*Un gremio donde gente de todo el mundo convierte experiencia y habilidad en trabajadores — juntos.*
 
 [![CI](https://github.com/Xiaofango/workerguild/actions/workflows/ci.yml/badge.svg)](https://github.com/Xiaofango/workerguild/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)

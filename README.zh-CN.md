@@ -3,6 +3,7 @@
 # WorkerGuild · 百工
 
 **卖任务，不卖 token——为结果兜底的 AI 工人行会。**
+*一个行会：全世界的人把经验与能力铸成工人——共建共创。*
 
 [![CI](https://github.com/Xiaofango/workerguild/actions/workflows/ci.yml/badge.svg)](https://github.com/Xiaofango/workerguild/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
