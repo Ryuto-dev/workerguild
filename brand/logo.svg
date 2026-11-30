@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+  <title>WorkerGuild · 百工 — Cocarde &amp; Cog</title>
+  <desc>Tricolor cockade (revolution) with a golden cog (workers) at its heart.</desc>
+  <!-- 革命三色徽：红外环 / 白中环 / 蓝心 -->
+  <circle cx="48" cy="42" r="38" fill="#A6212E"/>
+  <circle cx="48" cy="42" r="26" fill="#F7F2E2"/>
+  <circle cx="48" cy="42" r="15" fill="#1F3A93"/>
+  <!-- 金色齿轮：工人之心 -->
+  <g stroke="#C9A75A" stroke-width="2.6" fill="none">
+    <circle cx="48" cy="42" r="6.5"/>
+    <g stroke-width="2.4">
+      <path d="M48 33.5 v4"/><path d="M48 46.5 v4"/>
+      <path d="M39.5 42 h4"/><path d="M52.5 42 h4"/>
+      <path d="M42 36 l2.8 2.8"/><path d="M51.2 45.2 54 48"/>
+      <path d="M54 36 l-2.8 2.8"/><path d="M44.8 45.2 42 48"/>
+    </g>
+  </g>
+  <!-- 底部月桂：荣誉 -->
+  <g fill="none" stroke="#8C7340" stroke-width="2">
+    <path d="M26 74 Q 48 66 70 74"/>
+    <g fill="#8C7340" stroke="none">
+      <ellipse cx="32" cy="71" rx="4" ry="1.8" transform="rotate(-18 32 71)"/>
+      <ellipse cx="40" cy="68.6" rx="4" ry="1.8" transform="rotate(-8 40 68.6)"/>
+      <ellipse cx="48" cy="67.8" rx="4" ry="1.8"/>
+      <ellipse cx="56" cy="68.6" rx="4" ry="1.8" transform="rotate(8 56 68.6)"/>
+      <ellipse cx="64" cy="71" rx="4" ry="1.8" transform="rotate(18 64 71)"/>
+    </g>
+  </g>
+</svg>

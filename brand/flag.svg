@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 132 84">
+  <title>WorkerGuild Étendard — Tricolore &amp; Abeille Impériale</title>
+  <desc>Vertical tricolor standard with the Napoleonic bee and the guild cog above a laurel wreath.</desc>
+  <rect width="132" height="84" fill="#F7F2E2"/>
+  <rect width="44" height="84" fill="#1F3A93"/>
+  <rect x="88" width="44" height="84" fill="#A6212E"/>
+  <rect x="1" y="1" width="130" height="82" fill="none" stroke="#8C7340" stroke-width="2"/>
+  <!-- 拿破仑蜜蜂（金） -->
+  <g transform="translate(66 40)">
+    <path d="M-9 -12 q 6 -8 9 0 q 3 -8 9 0 q -4 8 -9 8 q -5 0 -9 -8 Z" fill="none" stroke="#8C7340" stroke-width="2.2"/>
+    <ellipse cx="0" cy="4" rx="6.5" ry="9" fill="#C9A75A" stroke="#8C7340" stroke-width="1.6"/>
+    <path d="M-6.5 3 h13 M-6 6.5 h12 M-5 10 h10" stroke="#8C7340" stroke-width="1.4"/>
+    <path d="M-7 -2 l-6 -2 M7 -2 l6 -2" stroke="#8C7340" stroke-width="1.4"/>
+  </g>
+  <!-- 蜜蜂下方小齿轮 + 月桂 -->
+  <g transform="translate(66 64)" stroke="#8C7340" stroke-width="1.6" fill="none">
+    <circle r="4"/>
+    <path d="M0 -7 v2 M0 5 v2 M-7 0 h2 M5 0 h2"/>
+  </g>
+</svg>
