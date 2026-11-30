@@ -20,6 +20,9 @@ class WorkerSpec:
     verify_file: str
     author: str
     dir: Path
+    # 献纳宣言（contributions）：作者声明所需模型与预估成功率，供派单作先验
+    requires_model: str = ""
+    claimed_success_rate: float = 0.5
 
     @classmethod
     def from_yaml(cls, path: Path) -> "WorkerSpec":
@@ -37,6 +40,8 @@ class WorkerSpec:
             verify_file=raw.get("verify", "verify.yaml"),
             author=raw.get("author", "unknown"),
             dir=path.parent,
+            requires_model=str(raw.get("requires_model", "")),
+            claimed_success_rate=float(raw.get("claimed_success_rate", 0.5)),
         )
 
 

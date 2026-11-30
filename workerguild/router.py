@@ -12,14 +12,27 @@ class Registry:
     """扫描 workers/ 目录加载全部 Worker Spec。"""
 
     def __init__(self, workers_dir: Path):
+        self.workers_dir = Path(workers_dir)
         self.workers: Dict[str, WorkerSpec] = {}
-        for p in sorted(Path(workers_dir).glob("*/worker.yaml")):
+        self._scan()
+
+    def _scan(self) -> None:
+        self.workers = {}
+        for p in sorted(self.workers_dir.glob("*/worker.yaml")):
             spec = WorkerSpec.from_yaml(p)
             self.workers[spec.worker_id] = spec
 
+    def reload(self) -> None:
+        """献纳新资产后热加载。"""
+        self._scan()
+
 
 def rank(candidates: List[WorkerSpec], stats: Dict[str, dict], task_tags: Optional[List[str]] = None) -> List[WorkerSpec]:
-    """排序：成功率（拉普拉斯平滑）降序 -> 价格升序 -> id 升序。全部确定性、可解释。"""
+    """排序：成功率（宣言先验 + 实绩平滑）降序 -> 价格升序 -> id 升序。
+
+    实绩权重随单量增长：rate = (success + 4×claimed) / (runs + 4)——
+    无实绩时按作者宣言的预估成功率，跑得越多越靠真实数据。
+    """
     tags = set(task_tags or [])
     cand = [w for w in candidates if not tags or tags & set(w.capabilities)]
     if not cand:
@@ -27,7 +40,8 @@ def rank(candidates: List[WorkerSpec], stats: Dict[str, dict], task_tags: Option
 
     def key(w: WorkerSpec):
         s = stats.get(w.worker_id) or {}
-        rate = (s.get("success", 0) + 2) / (s.get("runs", 0) + 4)  # 无数据时保守取 0.5
+        prior = float(getattr(w, "claimed_success_rate", 0.5) or 0.5)
+        rate = (s.get("success", 0) + 4 * prior) / (s.get("runs", 0) + 4)
         return (-rate, w.price_gongfen, w.worker_id)
 
     return sorted(cand, key=key)

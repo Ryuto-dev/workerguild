@@ -1,14 +1,20 @@
-"""多用户 Web 表单——法国大革命风格（Révolution）· 中/英/法三语。
+"""WorkerGuild 多用户 Web —— 法国大革命风格 · 中/英/法三语 · 献纳资产。
 
-设计语言：羊皮纸底、镌刻衬线（Didot/宋体）、三色徽记、条款（Article）式排版、
-罗马数字、纯色平涂（无渐变、无冷灰、无 emoji 图标）。主徽标 brand/napoleon.svg
-（拿破仑骑马，致敬大卫《拿破仑翻越阿尔卑斯山》）。
+v0.6.0 新增：
+- 献纳（Article V）：上传 worker（可执行接单）或登记 skill/mcp 资产，附宣言
+  （能做什么任务 / 需要什么模型 / 预估成功率），系统按宣言自动派单
+- 钱包双币：流通工人币（黄铜币面）+ 荣誉贡献币（白银币面）
+- 任务结果页：全流程步进器（发布→托管→派单→执行→验收→结算/退款）
+- 品牌图缓存击穿（修复浏览器缓存 404 导致的"显示失败"）
 
-启动：uvicorn server.app:app --reload  ->  http://127.0.0.1:8000
+启动：uvicorn server.app:app  ->  http://127.0.0.1:8000
 """
 import sys
+import time
 from pathlib import Path
 from typing import Optional
+
+import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -18,14 +24,16 @@ from pydantic import BaseModel
 
 from workerguild import units
 from workerguild.auth import UserStore
+from workerguild.contributions import ID_RE, create_worker, load_assets, save_asset
 from workerguild.pipeline import Market
 
-app = FastAPI(title="WorkerGuild · 百工", version="0.5.0")
+app = FastAPI(title="WorkerGuild · 百工", version="0.6.0")
 market = Market()
 users = UserStore(market.data_dir / "users.sqlite")
 
 WELCOME_BONUS_COINS = 100.0
 COOKIE = "guild_session"
+HONOR_LEDGER = Path(__file__).resolve().parent.parent / "governance" / "honor_ledger.yaml"
 
 
 class AuthIn(BaseModel):
@@ -37,6 +45,33 @@ class SubmitIn(BaseModel):
     goal: str = ""
     content: str
     worker_id: Optional[str] = None
+
+
+class UploadIn(BaseModel):
+    asset_type: str = "worker"  # worker | skill | mcp
+    worker_id: str
+    display_name: str = ""
+    description: str = ""
+    capabilities: str = ""
+    price_coins: float = 1.0
+    timeout_s: int = 60
+    requires_model: str = ""
+    claimed_success_percent: float = 50.0
+    code: str = ""
+
+
+def _honor_of(username: str) -> int:
+    """挣得型荣誉币余额：读治理账本，匹配 holder == username 或 <role>:<username>。"""
+    try:
+        data = yaml.safe_load(HONOR_LEDGER.read_text(encoding="utf-8")) or {}
+    except Exception:
+        return 0
+    total = 0
+    for e in data.get("entries", []):
+        holder = str(e.get("holder", ""))
+        if holder == username or holder.endswith(":" + username):
+            total += int(e.get("amount", 0))
+    return total
 
 
 @app.get("/api/workers")
@@ -98,6 +133,7 @@ def me(guild_session: Optional[str] = Cookie(None)):
     return {
         "username": username,
         "balance": units.fmt(market.ledger.balance(username)),
+        "honor": _honor_of(username),
         "tasks": [
             {
                 "task_id": t["task_id"],
@@ -118,7 +154,10 @@ def submit(body: SubmitIn, guild_session: Optional[str] = Cookie(None)):
     if not username:
         raise HTTPException(status_code=401, detail="请先登录 / Please sign in first")
     worker_id = body.worker_id if body.worker_id not in (None, "", "auto") else None
-    task = market.submit(goal=body.goal or "(未填写)", content=body.content, worker_id=worker_id, buyer=username)
+    try:
+        task = market.submit(goal=body.goal or "(未填写)", content=body.content, worker_id=worker_id, buyer=username)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     return {
         "task_id": task.task_id,
         "state": task.state,
@@ -129,6 +168,76 @@ def submit(body: SubmitIn, guild_session: Optional[str] = Cookie(None)):
         "error": (task.result or {}).get("error"),
         "balance": units.fmt(market.ledger.balance(username)),
     }
+
+
+@app.get("/api/assets")
+def assets(guild_session: Optional[str] = Cookie(None)):
+    username = users.user_for_token(guild_session)
+    return {
+        "workers": [
+            {
+                "worker_id": w.worker_id,
+                "display_name": w.display_name,
+                "price": units.fmt(w.price_gongfen),
+                "author": w.author,
+                "requires_model": w.requires_model,
+                "claimed_success_rate": w.claimed_success_rate,
+                "mine": bool(username) and w.author == username,
+            }
+            for w in market.registry.workers.values()
+        ],
+        "registry": load_assets(market.data_dir),
+    }
+
+
+@app.post("/api/assets/upload")
+def upload_asset(body: UploadIn, guild_session: Optional[str] = Cookie(None)):
+    """献纳资产：worker 落盘三文件并热加载（立即可接单）；skill/mcp 登记元数据。"""
+    username = users.user_for_token(guild_session)
+    if not username:
+        raise HTTPException(status_code=401, detail="请先登录 / Please sign in first")
+    caps = [c for c in (body.capabilities or "").replace("，", ",").split(",") if c.strip()]
+
+    if body.asset_type == "worker":
+        try:
+            create_worker(
+                market.workers_dir,
+                worker_id=body.worker_id,
+                display_name=body.display_name,
+                description=body.description,
+                capabilities=caps,
+                price_gongfen=units.coins_to_gongfen(body.price_coins),
+                timeout_s=body.timeout_s,
+                author=username,
+                requires_model=body.requires_model,
+                claimed_success_rate=max(0.01, min(0.99, body.claimed_success_percent / 100.0)),
+                code=body.code,
+            )
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        market.registry.reload()
+        return {"ok": True, "asset_type": "worker", "worker_id": body.worker_id, "dispatchable": True}
+
+    if body.asset_type in ("skill", "mcp"):
+        if not ID_RE.match(body.worker_id or ""):
+            raise HTTPException(status_code=400, detail="资产 ID 需为 2-32 位小写字母/数字/连字符")
+        save_asset(
+            market.data_dir,
+            {
+                "id": body.worker_id,
+                "type": body.asset_type,
+                "name": body.display_name or body.worker_id,
+                "description": body.description,
+                "capabilities": caps,
+                "requires_model": body.requires_model,
+                "claimed_success_rate": body.claimed_success_percent / 100.0,
+                "owner": username,
+                "created": time.time(),
+            },
+        )
+        return {"ok": True, "asset_type": body.asset_type, "id": body.worker_id, "dispatchable": False}
+
+    raise HTTPException(status_code=400, detail="asset_type 必须是 worker / skill / mcp")
 
 
 PAGE = """<!doctype html>
@@ -155,7 +264,6 @@ header{display:flex;justify-content:space-between;align-items:center;gap:14px}
 h1{font:500 27px/1.15 var(--serif);margin:0;letter-spacing:.5px}
 .motto{color:var(--gold);font-size:12.5px;letter-spacing:1.4px;text-transform:uppercase;margin-top:5px}
 .head-r{display:flex;align-items:center;gap:12px}
-.head-r img{width:40px;height:26px;border:1px solid var(--line)}
 .langs{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--card)}
 .langs button{border:0;background:transparent;color:var(--muted);padding:6px 13px;
   font:500 12.5px var(--sans);cursor:pointer;letter-spacing:.5px}
@@ -166,7 +274,7 @@ h1{font:500 27px/1.15 var(--serif);margin:0;letter-spacing:.5px}
 .rule .dm{color:var(--gold);font-size:12px;line-height:1}
 
 .flow{display:flex;flex-wrap:wrap;gap:7px;align-items:center;color:var(--muted);font-size:12.5px;margin:0 0 20px}
-.flow .pill{border:1px solid var(--line);border-radius:999px;padding:3px 12px;background:var(--card)}
+.pill{border:1px solid var(--line);border-radius:999px;padding:3px 12px;background:var(--card);font-size:12.5px;display:inline-block;margin:2px}
 .flow .arr{color:var(--gold)}
 
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;
@@ -178,6 +286,7 @@ input,select,textarea{width:100%;padding:10px 12px;font:15px var(--serif);color:
   background:#FFFEF8;border:1px solid var(--line);border-radius:8px;outline:none}
 input:focus,select:focus,textarea:focus{border-color:var(--bleu);box-shadow:0 0 0 3px var(--bleu-tint)}
 textarea{height:200px;font:13px/1.55 var(--mono);resize:vertical}
+textarea.code{height:150px}
 
 button.primary{background:var(--bleu);color:#F7F2E2;border:0;border-radius:8px;
   padding:11px 24px;font:500 14px var(--sans);letter-spacing:.6px;cursor:pointer;margin-top:16px}
@@ -191,8 +300,10 @@ button.rouge{background:var(--rouge);color:#F7F2E2;border:0;border-radius:8px;
 button.rouge:hover{background:#8C1B26}
 
 .bar{display:flex;justify-content:space-between;align-items:center}
-.hello{font:500 16px var(--serif)}
-.hello .bal{color:var(--muted);font-size:13.5px;margin-left:10px}
+.hello{font:500 16px var(--serif);display:flex;align-items:center;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;margin-left:14px;font-size:13.5px;color:var(--muted)}
+.chip b{font-weight:500;color:var(--ink)}
+.coin-ic{width:18px;height:18px;margin-right:5px}
 table{width:100%;border-collapse:collapse;font-size:13.5px;font-family:var(--serif)}
 td,th{padding:9px 8px;border-bottom:1px solid var(--line-soft);text-align:left}
 th{color:var(--gold);font-weight:500;font-size:11.5px;text-transform:uppercase;letter-spacing:1.2px}
@@ -203,12 +314,20 @@ th{color:var(--gold);font-weight:500;font-size:11.5px;text-transform:uppercase;l
 pre{background:#FFFEF8;border:1px solid var(--line);border-radius:10px;color:var(--ink);
   padding:16px;font:12.5px/1.6 var(--mono);overflow:auto;white-space:pre-wrap;margin:0}
 .muted{color:var(--muted);font-size:13px}
-.empty{color:var(--muted);font-size:13.5px;padding:10px 0;font-style:normal}
+.empty{color:var(--muted);font-size:13.5px;padding:10px 0}
 #authbox .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 #authbox input{width:190px}
 .authflex{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
 .medal{width:118px;height:118px;border-radius:50%;object-fit:cover;border:3px solid var(--gold);
   box-shadow:0 3px 14px rgba(34,31,26,.18);flex:none;background:#E8E8E4}
+.form2{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+.steps{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:2px 0 14px}
+.steps .st{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}
+.steps .dot{width:19px;height:19px;border-radius:50%;border:1px solid var(--gold);
+  display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--gold);flex:none}
+.steps .st.done .dot{background:var(--bleu);border-color:var(--bleu);color:#F7F2E2}
+.steps .st.bad .dot{background:var(--rouge);border-color:var(--rouge);color:#F7F2E2}
+.steps .bar{width:14px;height:1px;background:var(--line)}
 footer{color:var(--gold);font-size:11.5px;letter-spacing:1.2px;text-align:center;margin-top:34px;text-transform:uppercase}
 #userbar,#authbox{display:none}
 #taskbox{display:none}
@@ -216,7 +335,7 @@ footer{color:var(--gold);font-size:11.5px;letter-spacing:1.2px;text-align:center
 
 <header>
   <div class="brand">
-    <img src="/brand/napoleon.svg" alt="WorkerGuild">
+    <img src="/brand/napoleon.svg?v=2" alt="WorkerGuild">
     <div>
       <h1>WorkerGuild <span style="font-weight:400">· 百工</span></h1>
       <div class="motto" data-i18n="motto"></div>
@@ -236,7 +355,11 @@ footer{color:var(--gold);font-size:11.5px;letter-spacing:1.2px;text-align:center
 
 <div class="card" id="userbar">
   <div class="bar">
-    <div class="hello"><span id="who"></span><span class="bal" id="bal"></span></div>
+    <div class="hello">
+      <span id="who"></span>
+      <span class="chip"><img class="coin-ic" src="/brand/coin-worker.svg?v=2" alt=""><b id="bal"></b></span>
+      <span class="chip"><img class="coin-ic" src="/brand/coin-honor.svg?v=2" alt=""><span id="hon"></span></span>
+    </div>
     <button class="ghost" style="margin-top:0" onclick="logout()" data-i18n="logout"></button>
   </div>
 </div>
@@ -285,7 +408,47 @@ Trailing spaces right here
   <div class="card">
     <div class="eyebrow" data-i18n="e4"></div>
     <h3 data-i18n="result"></h3>
+    <div class="steps" id="stepsbox" style="display:none"></div>
     <pre id="out"></pre>
+  </div>
+
+  <div class="card">
+    <div class="eyebrow" data-i18n="e5"></div>
+    <h3 data-i18n="contribute"></h3>
+    <div class="form2">
+      <div>
+        <label data-i18n="lbType"></label>
+        <select id="atype" onchange="toggleType()">
+          <option value="worker" data-i18n="optWorker"></option>
+          <option value="skill" data-i18n="optSkill"></option>
+          <option value="mcp" data-i18n="optMcp"></option>
+        </select>
+      </div>
+      <div><label data-i18n="lbId"></label><input id="aid" placeholder="my-worker"></div>
+      <div><label data-i18n="lbName"></label><input id="aname"></div>
+      <div class="workeronly"><label data-i18n="lbPrice"></label><input id="aprice" type="number" value="1" step="0.5" min="0.1"></div>
+      <div class="workeronly"><label data-i18n="lbTimeout"></label><input id="atimeout" type="number" value="60" min="5" max="600"></div>
+      <div><label data-i18n="lbModel"></label><input id="amodel" placeholder="openai:gpt-4o-mini"></div>
+      <div><label data-i18n="lbClaim"></label><input id="aclaim" type="number" value="50" min="1" max="99"></div>
+    </div>
+    <label data-i18n="lbDesc"></label>
+    <input id="adesc" data-i18n-ph="phDesc">
+    <label data-i18n="lbCaps"></label>
+    <input id="acaps" placeholder="markdown, formatting">
+    <div class="workeronly">
+      <label data-i18n="lbCode"></label>
+      <textarea id="acode" class="code" placeholder='import json, sys
+p = json.loads(sys.stdin.read())
+print(json.dumps({"ok": True, "output": {"content": p["input"]["content"].upper()}}))'></textarea>
+    </div>
+    <button class="rouge" onclick="uploadAsset()" data-i18n="btnUpload"></button>
+    <div class="muted" style="margin-top:10px" data-i18n="uploadHint"></div>
+
+    <h3 style="margin-top:20px" data-i18n="regTitle"></h3>
+    <div class="muted" style="margin-bottom:4px" data-i18n="regWorkers"></div>
+    <div id="regworkers"></div>
+    <div class="muted" style="margin:10px 0 4px" data-i18n="regAssets"></div>
+    <div id="regassets"></div>
   </div>
 </div>
 
@@ -297,16 +460,15 @@ Trailing spaces right here
 const I18N = {
   zh: {
     motto:"任务自由 · 工人平等 · 行会博爱",
-    flow:["发布","托管","派单","确定性验收","结算 / 退款"],
+    flow:["发布","托管","派单","执行","验收","结算 / 退款"],
     e1:"第一条", authTitle:"公民登记 · 登录或注册",
     phUser:"公民名（3-32 位）", phPass:"口令（≥6 位）",
     login:"登录", register:"登记入会 · 赠 100 币",
     authHint:"模拟期：登记即赠 100 工人币演示金；每位公民独立钱包，账目互不可见。",
-    logout:"退出",
-    hello:"公民 ", balance:"余额",
+    logout:"退出", hello:"公民 ",
     e2:"第二条", newTask:"发布任务",
     lbGoal:"任务目标", phGoal:"例如：帮我清理这份 Markdown",
-    lbWorker:"指派工人", autoOpt:"auto · 依成功率与价格自动派单",
+    lbWorker:"指派工人", autoOpt:"auto · 依宣言与实绩自动派单",
     lbContent:"任务内容（Markdown 文本）",
     submit:"托管并派单",
     e3:"第三条", myTasks:"我的任务",
@@ -319,20 +481,29 @@ const I18N = {
     verify:"验收", output:"产出", error:"错误",
     kTask:"任务", kWorker:"工人", kEscrow:"托管", kBal:"余额",
     stateSettled:"验收通过，已结算", stateRefunded:"未通过，已退款",
+    e5:"第五条", contribute:"献纳资产 · 奉献即铸造",
+    lbType:"类型", optWorker:"工人（可执行接单）", optSkill:"技能 Skill（登记）", optMcp:"MCP（登记）",
+    lbId:"资产 ID（小写字母-数字-连字符）", lbName:"名称",
+    lbPrice:"定价（工人币/次）", lbTimeout:"超时（秒）",
+    lbModel:"所需模型（可空）", lbClaim:"预估成功率（%）",
+    lbDesc:"说明：能做什么任务", phDesc:"例如：把文档中所有英文单词转为大写",
+    lbCaps:"能力标签（逗号分隔）", lbCode:"run.py 代码（工人必填）",
+    btnUpload:"献纳", uploadOk:"已献纳：",
+    uploadHint:"献纳即奉献：资产成为项目公共资产；系统按你的宣言自动派单（亦可人工指名）。v0 为自托管信任模型，公网部署前将加容器沙箱。",
+    regTitle:"资产名册", regWorkers:"工人（可接单）", regAssets:"Skill / MCP（登记）",
     footer:"任务自由 · 工人平等 · 行会博爱 —— 共和二百三十五年 · 模拟期原型",
   },
   en: {
     motto:"Liberty of tasks · Equality of workers · Fraternity of the guild",
-    flow:["Submit","Escrow","Dispatch","Verify","Settle / Refund"],
+    flow:["Submit","Escrow","Dispatch","Run","Verify","Settle / Refund"],
     e1:"Article I", authTitle:"Citizen registry — sign in or enroll",
     phUser:"Citizen name (3-32 chars)", phPass:"Password (≥6)",
     login:"Sign in", register:"Enroll · +100 coins",
     authHint:"Simulation: enrollment grants 100 demo WorkerCoins; each citizen holds an isolated wallet.",
-    logout:"Sign out",
-    hello:"Citizen ", balance:"Balance",
+    logout:"Sign out", hello:"Citizen ",
     e2:"Article II", newTask:"New task",
     lbGoal:"Task goal", phGoal:"e.g. Clean up this Markdown",
-    lbWorker:"Assign worker", autoOpt:"auto · dispatch by success rate & price",
+    lbWorker:"Assign worker", autoOpt:"auto · dispatch by manifest & track record",
     lbContent:"Task content (Markdown)",
     submit:"Escrow & dispatch",
     e3:"Article III", myTasks:"My tasks",
@@ -345,20 +516,29 @@ const I18N = {
     verify:"Verification", output:"Output", error:"Error",
     kTask:"Task", kWorker:"Worker", kEscrow:"Escrowed", kBal:"Balance",
     stateSettled:"Verified — settled", stateRefunded:"Failed — refunded",
+    e5:"Article V", contribute:"Contribute assets — to give is to mint",
+    lbType:"Type", optWorker:"Worker (executable)", optSkill:"Skill (registry)", optMcp:"MCP (registry)",
+    lbId:"Asset ID (lowercase-digits-dashes)", lbName:"Name",
+    lbPrice:"Price (WorkerCoins/task)", lbTimeout:"Timeout (s)",
+    lbModel:"Required model (optional)", lbClaim:"Estimated success rate (%)",
+    lbDesc:"Description: what tasks it can do", phDesc:"e.g. Uppercase every English word in a document",
+    lbCaps:"Capabilities (comma-separated)", lbCode:"run.py code (required for workers)",
+    btnUpload:"Contribute", uploadOk:"Contributed: ",
+    uploadHint:"To contribute is to give: assets join the project's public pool; dispatch is automatic per your manifest (manual selection also possible). v0 is a self-hosted trust model; a container sandbox lands in P1.",
+    regTitle:"Asset registry", regWorkers:"Workers (dispatchable)", regAssets:"Skill / MCP (registry)",
     footer:"Liberty of tasks · Equality of workers · Fraternity of the guild — Year CCXXXV · simulation prototype",
   },
   fr: {
     motto:"Liberté des tâches · Égalité des ouvriers · Fraternité de la guilde",
-    flow:["Soumettre","Séquestrer","Déléguer","Vérifier","Régler / Rembourser"],
+    flow:["Soumettre","Séquestrer","Déléguer","Exécuter","Vérifier","Régler / Rembourser"],
     e1:"Article premier", authTitle:"Registre des citoyens — connexion ou inscription",
     phUser:"Nom du citoyen (3-32)", phPass:"Mot de passe (≥6)",
     login:"Se connecter", register:"S'inscrire · +100 pièces",
     authHint:"Période de simulation : l'inscription offre 100 WorkerCoins de démonstration ; portefeuille isolé par citoyen.",
-    logout:"Se déconnecter",
-    hello:"Citoyen ", balance:"Solde",
+    logout:"Se déconnecter", hello:"Citoyen ",
     e2:"Article II", newTask:"Nouvelle tâche",
     lbGoal:"Objectif de la tâche", phGoal:"ex. Nettoyer ce Markdown",
-    lbWorker:"Ouvrier assigné", autoOpt:"auto · dispatch au mérite (réussite & prix)",
+    lbWorker:"Ouvrier assigné", autoOpt:"auto · dispatch selon manifeste & résultats",
     lbContent:"Contenu de la tâche (Markdown)",
     submit:"Séquestrer & déléguer",
     e3:"Article III", myTasks:"Mes tâches",
@@ -371,6 +551,16 @@ const I18N = {
     verify:"Vérification", output:"Production", error:"Erreur",
     kTask:"Tâche", kWorker:"Ouvrier", kEscrow:"Séquestre", kBal:"Solde",
     stateSettled:"Vérifiée — réglée", stateRefunded:"Échouée — remboursée",
+    e5:"Article V", contribute:"Contribuer des actifs — donner, c'est frapper",
+    lbType:"Type", optWorker:"Ouvrier (exécutable)", optSkill:"Skill (registre)", optMcp:"MCP (registre)",
+    lbId:"ID de l'actif (minuscules-chiffres-tirets)", lbName:"Nom",
+    lbPrice:"Prix (WorkerCoins/tâche)", lbTimeout:"Délai (s)",
+    lbModel:"Modèle requis (facultatif)", lbClaim:"Réussite estimée (%)",
+    lbDesc:"Description : quelles tâches", phDesc:"ex. Mettre en majuscules chaque mot anglais",
+    lbCaps:"Capacités (séparées par des virgules)", lbCode:"Code run.py (requis pour un ouvrier)",
+    btnUpload:"Contribuer", uploadOk:"Contribué : ",
+    uploadHint:"Contribuer, c'est donner : l'actif rejoint le patrimoine public ; le dispatch est automatique selon votre manifeste (réservation manuelle possible). v0 : confiance auto-hébergée ; bac à sable en P1.",
+    regTitle:"Registre des actifs", regWorkers:"Ouvriers (dispatchables)", regAssets:"Skill / MCP (registre)",
     footer:"Liberté des tâches · Égalité des ouvriers · Fraternité de la guilde — L'An CCXXXV · prototype de simulation",
   }
 };
@@ -387,9 +577,10 @@ function applyI18n(){
   document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = t(el.dataset.i18n));
   document.querySelectorAll('[data-i18n-ph]').forEach(el => el.placeholder = t(el.dataset.i18nPh));
   document.getElementById('flowbar').innerHTML =
-    t('flow').map(s => `<span class="pill">${s}</span>`).join('<span class="arr">→</span>');
+    t('flow').slice(0,5).map(s => `<span class="pill">${s}</span>`).join('<span class="arr">→</span>');
 }
-function setLang(l){ LANG=l; localStorage.setItem('guild_lang', LANG); applyI18n(); loadMe(); document.getElementById('out').textContent = t('waiting'); }
+function setLang(l){ LANG=l; localStorage.setItem('guild_lang', LANG); applyI18n(); fillWorkers(); loadMe();
+  document.getElementById('out').textContent = t('waiting'); }
 
 async function loadMe(){
   const d = await (await fetch('/api/me')).json();
@@ -399,7 +590,8 @@ async function loadMe(){
   document.getElementById('taskbox').style.display = logged ? 'block' : 'none';
   if(!logged) return;
   document.getElementById('who').textContent = t('hello') + d.username;
-  document.getElementById('bal').textContent = '· ' + t('balance') + ' ' + d.balance;
+  document.getElementById('bal').textContent = d.balance;
+  document.getElementById('hon').textContent = '× ' + d.honor;
   const h = document.getElementById('history');
   h.innerHTML = d.tasks.length
     ? `<table><tr><th>${t('thTask')}</th><th>${t('thWorker')}</th><th>${t('thResult')}</th><th>${t('thAmount')}</th></tr>` +
@@ -412,25 +604,69 @@ async function doAuth(kind){
   const r = await fetch('/api/auth/' + kind, {method:'POST', headers:{'Content-Type':'application/json'},
     body: JSON.stringify({username:u.value, password:p.value})});
   const d = await r.json(); if(!r.ok){ alert(d.detail || t('failSubmit')); return; }
-  p.value=''; loadMe();
+  p.value=''; loadMe(); loadAssets();
 }
 async function logout(){ await fetch('/api/auth/logout', {method:'POST'}); loadMe(); }
 
-fetch('/api/workers').then(r=>r.json()).then(ws=>ws.forEach(w=>{
-  const o=document.createElement('option'); o.value=w.worker_id;
-  o.textContent=`${w.display_name} · ${w.price}`; document.getElementById('worker').appendChild(o);
-}));
+async function fillWorkers(){
+  const sel = document.getElementById('worker');
+  sel.innerHTML = '';
+  const auto = document.createElement('option'); auto.value='auto'; auto.textContent=t('autoOpt'); sel.appendChild(auto);
+  const ws = await (await fetch('/api/workers')).json();
+  ws.forEach(w=>{ const o=document.createElement('option'); o.value=w.worker_id;
+    o.textContent=`${w.display_name} · ${w.price}`; sel.appendChild(o); });
+}
+
+function toggleType(){
+  const isWorker = document.getElementById('atype').value === 'worker';
+  document.querySelectorAll('.workeronly').forEach(el => el.style.display = isWorker ? '' : 'none');
+}
+
+async function uploadAsset(){
+  const r = await fetch('/api/assets/upload',{method:'POST',headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({
+      asset_type: atype.value, worker_id: aid.value.trim(), display_name: aname.value, description: adesc.value,
+      capabilities: acaps.value, price_coins: parseFloat(aprice.value)||1, timeout_s: parseInt(atimeout.value)||60,
+      requires_model: amodel.value, claimed_success_percent: parseFloat(aclaim.value)||50, code: acode.value})});
+  const d = await r.json(); if(!r.ok){ alert(d.detail || 'upload failed'); return; }
+  alert(t('uploadOk') + (d.worker_id || d.id)); fillWorkers(); loadAssets();
+}
+
+async function loadAssets(){
+  const d = await (await fetch('/api/assets')).json();
+  document.getElementById('regworkers').innerHTML = d.workers.map(w =>
+    `<span class="pill">${w.display_name} · ${w.price}${w.mine ? ' ★' : ''}</span>`).join(' ') ||
+    `<div class="empty">—</div>`;
+  document.getElementById('regassets').innerHTML = d.registry.length
+    ? d.registry.map(a => `<span class="pill">${a.type.toUpperCase()} · ${a.name}</span>`).join(' ')
+    : `<div class="empty">—</div>`;
+}
+
+function renderSteps(finalOk){
+  const steps = t('flow');
+  let html = '';
+  steps.forEach((s, i) => {
+    const cls = i === steps.length - 1 ? (finalOk ? 'done' : 'bad') : 'done';
+    html += `<div class="st ${cls}"><span class="dot">${i + 1}</span>${s}</div>`;
+    if (i < steps.length - 1) html += '<span class="bar"></span>';
+  });
+  document.getElementById('stepsbox').style.display = 'flex';
+  document.getElementById('stepsbox').innerHTML = html;
+}
 
 async function go(){
   const out=document.getElementById('out'), b=document.getElementById('goBtn');
   b.disabled=true; out.textContent=t('running');
+  document.getElementById('stepsbox').style.display='none';
   const r=await fetch('/api/tasks',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({goal:document.getElementById('goal').value,
       content:document.getElementById('content').value,
       worker_id:document.getElementById('worker').value})});
   const d=await r.json(); b.disabled=false;
   if(!r.ok){ out.textContent=(d.detail||t('failSubmit')); return; }
-  out.innerHTML=(d.state==='SETTLED'?'<span class="badge ok">'+OKICON+' '+t('stateSettled')+'</span>'
+  const finalOk = d.state==='SETTLED';
+  renderSteps(finalOk);
+  out.innerHTML=(finalOk?'<span class="badge ok">'+OKICON+' '+t('stateSettled')+'</span>'
       :'<span class="badge bad">'+NOICON+' '+t('stateRefunded')+'</span>')
     +`\\n${t('kTask')}: ${d.task_id}   ${t('kWorker')}: ${d.worker_id}   ${t('kEscrow')}: ${d.budget}   ${t('kBal')}: ${d.balance}`
     +`\\n${t('verify')}: `+JSON.stringify(d.verify,null,2)
@@ -438,7 +674,7 @@ async function go(){
       :`\\n${t('output')}:\\n`+(typeof d.output==='string'?d.output:JSON.stringify(d.output,null,2)));
   loadMe();
 }
-applyI18n(); loadMe();
+applyI18n(); loadMe(); fillWorkers(); loadAssets(); toggleType();
 document.getElementById('out').textContent = t('waiting');
 // 馆藏轮换：登录徽章画每次访问随机展示
 const GALLERY = ['/brand/paintings/gallery-art-square.jpg', '/brand/paintings/gallery-2-square.jpg'];
