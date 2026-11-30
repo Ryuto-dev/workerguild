@@ -134,6 +134,7 @@ def me(guild_session: Optional[str] = Cookie(None)):
         "username": username,
         "balance": units.fmt(market.ledger.balance(username)),
         "honor": _honor_of(username),
+        "earnings": units.fmt(market.ledger.balance(f"author:{username}")),
         "tasks": [
             {
                 "task_id": t["task_id"],
@@ -173,6 +174,7 @@ def submit(body: SubmitIn, guild_session: Optional[str] = Cookie(None)):
 @app.get("/api/assets")
 def assets(guild_session: Optional[str] = Cookie(None)):
     username = users.user_for_token(guild_session)
+    stats = market.get_stats()
     return {
         "workers": [
             {
@@ -182,11 +184,52 @@ def assets(guild_session: Optional[str] = Cookie(None)):
                 "author": w.author,
                 "requires_model": w.requires_model,
                 "claimed_success_rate": w.claimed_success_rate,
+                "runs": stats.get(w.worker_id, {}).get("runs", 0),
+                "success": stats.get(w.worker_id, {}).get("success", 0),
                 "mine": bool(username) and w.author == username,
             }
             for w in market.registry.workers.values()
         ],
         "registry": load_assets(market.data_dir),
+    }
+
+
+@app.get("/api/activity")
+def activity():
+    """行会动态：双方共见的任务看板 + 平台统计（Multica/Paperclip 式进展与成本可见性）。"""
+    tasks = market.list_tasks(limit=200)
+    settled = [t for t in tasks if t["state"] == "SETTLED"]
+    refunded = [t for t in tasks if t["state"] == "REFUNDED"]
+    inflight = [t for t in tasks if t["state"] not in ("SETTLED", "REFUNDED")]
+
+    def mask(buyer):
+        b = buyer or "?"
+        return (b[:1] + "***") if len(b) > 1 else b
+
+    stats = market.get_stats()
+    return {
+        "platform": {
+            "tasks": len(tasks),
+            "settled": len(settled),
+            "refunded": len(refunded),
+            "settle_rate": round(len(settled) / len(tasks), 3) if tasks else None,
+            "volume": units.fmt(sum(t["budget_gongfen"] for t in settled)),
+        },
+        "tasks": [
+            {
+                "task_id": t["task_id"],
+                "state": t["state"],
+                "worker_id": t["worker_id"],
+                "buyer": mask(t.get("buyer")),
+                "budget": units.fmt(t["budget_gongfen"]),
+                "ts": t["ts"],
+            }
+            for t in tasks[:24]
+        ],
+        "workers": [
+            {"worker_id": w, "runs": s.get("runs", 0), "success": s.get("success", 0)}
+            for w, s in sorted(stats.items())
+        ],
     }
 
 
@@ -328,6 +371,14 @@ pre{background:#FFFEF8;border:1px solid var(--line);border-radius:10px;color:var
 .steps .st.done .dot{background:var(--bleu);border-color:var(--bleu);color:#F7F2E2}
 .steps .st.bad .dot{background:var(--rouge);border-color:var(--rouge);color:#F7F2E2}
 .steps .bar{width:14px;height:1px;background:var(--line)}
+.chips{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.stat{border:1px solid var(--line);border-radius:10px;background:#FFFEF8;padding:8px 14px;min-width:110px}
+.stat .v{font:500 17px var(--serif)}
+.stat .k{font-size:11px;color:var(--gold);letter-spacing:1px;text-transform:uppercase;margin-top:2px}
+.board{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.lane h4{font-size:11.5px;color:var(--gold);letter-spacing:1.4px;text-transform:uppercase;margin:0 0 8px;font-weight:500}
+.tcard{border:1px solid var(--line);border-radius:8px;background:#FFFEF8;padding:8px 10px;font-size:12.5px;margin-bottom:8px}
+.tcard .m{color:var(--muted);font-size:11.5px}
 footer{color:var(--gold);font-size:11.5px;letter-spacing:1.2px;text-align:center;margin-top:34px;text-transform:uppercase}
 #userbar,#authbox{display:none}
 #taskbox{display:none}
@@ -450,6 +501,24 @@ print(json.dumps({"ok": True, "output": {"content": p["input"]["content"].upper(
     <div class="muted" style="margin:10px 0 4px" data-i18n="regAssets"></div>
     <div id="regassets"></div>
   </div>
+
+  <div class="card">
+    <div class="eyebrow" data-i18n="e6"></div>
+    <h3 data-i18n="boardTitle"></h3>
+    <div class="chips">
+      <div class="stat"><div class="v" id="acTasks">0</div><div class="k" data-i18n="kTasksTotal"></div></div>
+      <div class="stat"><div class="v" id="acRate">—</div><div class="k" data-i18n="kSettleRate"></div></div>
+      <div class="stat"><div class="v" id="acVolume">0.00</div><div class="k" data-i18n="kVolume"></div></div>
+      <div class="stat"><div class="v" id="acEarn">0.00</div><div class="k" data-i18n="myEarnings"></div></div>
+    </div>
+    <div class="board">
+      <div class="lane"><h4 data-i18n="laneRun"></h4><div id="laneRun"></div></div>
+      <div class="lane"><h4 data-i18n="laneSettled"></h4><div id="laneSettled"></div></div>
+      <div class="lane"><h4 data-i18n="laneRefunded"></h4><div id="laneRefunded"></div></div>
+    </div>
+    <h3 style="margin-top:18px" data-i18n="myPerf"></h3>
+    <div id="myperf"></div>
+  </div>
 </div>
 
 <div class="rule" style="margin-top:8px"><span class="ln"></span><span class="dm">◆</span><span class="ln"></span></div>
@@ -491,6 +560,11 @@ const I18N = {
     btnUpload:"献纳", uploadOk:"已献纳：",
     uploadHint:"献纳即奉献：资产成为项目公共资产；系统按你的宣言自动派单（亦可人工指名）。v0 为自托管信任模型，公网部署前将加容器沙箱。",
     regTitle:"资产名册", regWorkers:"工人（可接单）", regAssets:"Skill / MCP（登记）",
+    e6:"第六条", boardTitle:"行会动态 · 双方共见",
+    laneRun:"进行中", laneSettled:"已结算", laneRefunded:"已退款",
+    kTasksTotal:"平台任务", kSettleRate:"结算率", kVolume:"成交额", myEarnings:"我的资产收益",
+    myPerf:"我的工人表现", thRuns:"单数", thRate:"实绩 vs 宣言",
+    noMine:"你还没有献纳资产——第五条等你。",
     footer:"任务自由 · 工人平等 · 行会博爱 —— 共和二百三十五年 · 模拟期原型",
   },
   en: {
@@ -526,6 +600,11 @@ const I18N = {
     btnUpload:"Contribute", uploadOk:"Contributed: ",
     uploadHint:"To contribute is to give: assets join the project's public pool; dispatch is automatic per your manifest (manual selection also possible). v0 is a self-hosted trust model; a container sandbox lands in P1.",
     regTitle:"Asset registry", regWorkers:"Workers (dispatchable)", regAssets:"Skill / MCP (registry)",
+    e6:"Article VI", boardTitle:"Guild progress — visible to both sides",
+    laneRun:"In flight", laneSettled:"Settled", laneRefunded:"Refunded",
+    kTasksTotal:"Platform tasks", kSettleRate:"Settle rate", kVolume:"Volume", myEarnings:"My asset earnings",
+    myPerf:"My workers' performance", thRuns:"Runs", thRate:"Actual vs claimed",
+    noMine:"No contributions yet — Article V awaits.",
     footer:"Liberty of tasks · Equality of workers · Fraternity of the guild — Year CCXXXV · simulation prototype",
   },
   fr: {
@@ -561,6 +640,11 @@ const I18N = {
     btnUpload:"Contribuer", uploadOk:"Contribué : ",
     uploadHint:"Contribuer, c'est donner : l'actif rejoint le patrimoine public ; le dispatch est automatique selon votre manifeste (réservation manuelle possible). v0 : confiance auto-hébergée ; bac à sable en P1.",
     regTitle:"Registre des actifs", regWorkers:"Ouvriers (dispatchables)", regAssets:"Skill / MCP (registre)",
+    e6:"Article VI", boardTitle:"Progression de la guilde — visible des deux côtés",
+    laneRun:"En cours", laneSettled:"Réglées", laneRefunded:"Remboursées",
+    kTasksTotal:"Tâches", kSettleRate:"Taux de règlement", kVolume:"Volume", myEarnings:"Mes revenus",
+    myPerf:"Performance de mes ouvriers", thRuns:"Runs", thRate:"Réel vs annoncé",
+    noMine:"Aucune contribution — l'article V vous attend.",
     footer:"Liberté des tâches · Égalité des ouvriers · Fraternité de la guilde — L'An CCXXXV · prototype de simulation",
   }
 };
@@ -599,6 +683,34 @@ async function loadMe(){
         <td><span class="badge ${x.passed ? 'ok' : 'bad'}">${x.passed ? OKICON : NOICON} ${x.passed ? t('settled') : t('refunded')}</span></td>
         <td>${x.budget}</td></tr>`).join('') + '</table>'
     : `<div class="empty">${t('empty')}</div>`;
+  loadActivity();
+}
+
+function ago(ts){ const m = Math.max(0, Math.round((Date.now()/1000 - ts)/60)); return m < 1 ? '· now' : '· ' + m + 'm'; }
+
+async function loadActivity(){
+  const [a, me] = await Promise.all([fetch('/api/activity').then(r=>r.json()), fetch('/api/me').then(r=>r.json())]);
+  document.getElementById('acTasks').textContent = a.platform.tasks;
+  document.getElementById('acRate').textContent = a.platform.settle_rate == null ? '—' : Math.round(a.platform.settle_rate*100) + '%';
+  document.getElementById('acVolume').textContent = a.platform.volume;
+  document.getElementById('acEarn').textContent = me.earnings || '0';
+  const lanes = {RUN: [], OK: [], BAD: []};
+  a.tasks.forEach(x => {
+    const card = `<div class="tcard"><b>${x.worker_id}</b> · ${x.budget}<div class="m">${x.task_id} · ${x.buyer} ${ago(x.ts)}</div></div>`;
+    (x.state === 'SETTLED' ? lanes.OK : x.state === 'REFUNDED' ? lanes.BAD : lanes.RUN).push(card);
+  });
+  document.getElementById('laneRun').innerHTML = lanes.RUN.join('') || `<div class="empty">—</div>`;
+  document.getElementById('laneSettled').innerHTML = lanes.OK.join('') || `<div class="empty">—</div>`;
+  document.getElementById('laneRefunded').innerHTML = lanes.BAD.join('') || `<div class="empty">—</div>`;
+  const aw = await (await fetch('/api/assets')).json();
+  const mine = aw.workers.filter(w => w.mine);
+  document.getElementById('myperf').innerHTML = mine.length
+    ? `<table><tr><th>${t('thWorker')}</th><th>${t('thRuns')}</th><th>${t('thRate')}</th></tr>` +
+      mine.map(w => {
+        const rate = w.runs ? Math.round(100 * w.success / w.runs) + '%' : '—';
+        return `<tr><td>${w.display_name}</td><td>${w.runs}</td><td>${rate} / ${Math.round(w.claimed_success_rate*100)}%</td></tr>`;
+      }).join('') + '</table>'
+    : `<div class="empty">${t('noMine')}</div>`;
 }
 async function doAuth(kind){
   const r = await fetch('/api/auth/' + kind, {method:'POST', headers:{'Content-Type':'application/json'},

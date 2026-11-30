@@ -82,7 +82,7 @@ class Market:
             self.tasks_conn.commit()
 
     def list_tasks(self, buyer: Optional[str] = None, limit: int = 20) -> List[Dict[str, Any]]:
-        q = "SELECT task_id, ts, state, worker_id, goal, budget, verify FROM tasks"
+        q = "SELECT task_id, ts, state, worker_id, goal, budget, verify, buyer FROM tasks"
         args: tuple = ()
         if buyer:
             q += " WHERE buyer=?"
@@ -99,6 +99,7 @@ class Market:
                 "goal": r[4],
                 "budget_gongfen": r[5],
                 "verify": json.loads(r[6]) if r[6] else None,
+                "buyer": r[7],
             }
             for r in rows
         ]

@@ -54,6 +54,14 @@ def test_frontmatter_worker(tmp_path):
     assert "title: 我的标题" in t.result["output"]["content"]
 
 
+def test_list_tasks_includes_buyer(tmp_path):
+    m = mk(tmp_path)
+    m.submit(goal="who", content="# A\n\n## B\n", worker_id="toc-generator")
+    rows = m.list_tasks(buyer="buyer_demo")
+    assert rows and rows[0]["buyer"] == "buyer_demo"
+    assert m.list_tasks(buyer="ghost-user") == []
+
+
 def test_toc_worker(tmp_path):
     m = mk(tmp_path)
     t = m.submit(goal="make toc", content="# T\n\n## A\n\n### B\n", worker_id="toc-generator")
