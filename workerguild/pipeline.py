@@ -39,8 +39,13 @@ class Market:
         self.tasks_conn = sqlite3.connect(str(self.data_dir / "tasks.sqlite"), check_same_thread=False)
         self.tasks_conn.execute(
             "CREATE TABLE IF NOT EXISTS tasks("
-            "task_id TEXT PRIMARY KEY, ts REAL, state TEXT, worker_id TEXT, goal TEXT, budget INTEGER, result TEXT, verify TEXT)"
+            "task_id TEXT PRIMARY KEY, ts REAL, state TEXT, worker_id TEXT, goal TEXT, budget INTEGER, "
+            "result TEXT, verify TEXT, buyer TEXT)"
         )
+        try:  # 兼容旧库（v0.2.x 之前的 state 目录没有 buyer 列）
+            self.tasks_conn.execute("ALTER TABLE tasks ADD COLUMN buyer TEXT")
+        except sqlite3.OperationalError:
+            pass
         self.tasks_conn.commit()
 
     # ---- 统计 ---------------------------------------------------------------
@@ -58,10 +63,10 @@ class Market:
             self.stats_conn.commit()
 
     # ---- 持久化 -------------------------------------------------------------
-    def _save_task(self, t: Task) -> None:
+    def _save_task(self, t: Task, buyer: str = "buyer_demo") -> None:
         with self._lock:
             self.tasks_conn.execute(
-                "INSERT OR REPLACE INTO tasks VALUES(?,?,?,?,?,?,?,?)",
+                "INSERT OR REPLACE INTO tasks VALUES(?,?,?,?,?,?,?,?,?)",
                 (
                     t.task_id,
                     time.time(),
@@ -71,9 +76,32 @@ class Market:
                     t.budget_gongfen,
                     json.dumps(t.result, ensure_ascii=False),
                     json.dumps(t.verify_report, ensure_ascii=False),
+                    buyer,
                 ),
             )
             self.tasks_conn.commit()
+
+    def list_tasks(self, buyer: Optional[str] = None, limit: int = 20) -> List[Dict[str, Any]]:
+        q = "SELECT task_id, ts, state, worker_id, goal, budget, verify FROM tasks"
+        args: tuple = ()
+        if buyer:
+            q += " WHERE buyer=?"
+            args = (buyer,)
+        q += " ORDER BY ts DESC LIMIT ?"
+        args += (limit,)
+        rows = self.tasks_conn.execute(q, args).fetchall()
+        return [
+            {
+                "task_id": r[0],
+                "ts": r[1],
+                "state": r[2],
+                "worker_id": r[3],
+                "goal": r[4],
+                "budget_gongfen": r[5],
+                "verify": json.loads(r[6]) if r[6] else None,
+            }
+            for r in rows
+        ]
 
     # ---- 主线 ---------------------------------------------------------------
     def submit(
@@ -109,7 +137,7 @@ class Market:
         # 2. 托管：发布即冻结，验收通过才结算
         self.ledger.hold(task.task_id, buyer, task.budget_gongfen)
         task.state = "ESCROWED"
-        self._save_task(task)
+        self._save_task(task, buyer)
 
         # 3. 执行（子进程 + 超时）
         task.state = "RUNNING"
@@ -147,5 +175,5 @@ class Market:
             self.ledger.refund(task.task_id, buyer)
             task.state = "REFUNDED"
         self._bump(chosen.worker_id, report["passed"], latency)
-        self._save_task(task)
+        self._save_task(task, buyer)
         return task
