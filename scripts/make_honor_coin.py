@@ -35,6 +35,10 @@ ARTS = {
         Path(__file__).resolve().parent.parent / "brand" / "paintings" / "gallery-art-square.jpg",
         "Gallery art contributed by the founder (provenance to be confirmed) — brand/paintings/",
     ),
+    "gallery2": (
+        Path(__file__).resolve().parent.parent / "brand" / "paintings" / "gallery-2-square.jpg",
+        "Gallery art II contributed by the founder (provenance to be confirmed) — brand/paintings/",
+    ),
 }
 
 
@@ -157,7 +161,7 @@ def main():
     ap.add_argument("--nickname", required=True, help="holder ID engraved on the reverse")
     ap.add_argument("--serial", required=True, help="serial number, e.g. 000001")
     ap.add_argument("--type", dest="coin_type", default="earned", choices=["earned", "commemorative"])
-    ap.add_argument("--art", default="alps", choices=["alps", "gallery"], help="obverse artwork")
+    ap.add_argument("--art", default="alps", choices=["alps", "gallery", "gallery2"], help="obverse artwork")
     ap.add_argument("--holder", default=None, help="holder slug for the filename (default: derived from nickname)")
     ap.add_argument("--date", default=dt.date.today().isoformat())
     ap.add_argument("--out", default="governance/honor-coins/minted")
