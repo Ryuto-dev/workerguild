@@ -3,6 +3,14 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- Payout calculator (`workerguild/payout.py` + `scripts/calc_payout.py`): distributes a revenue-share pool over
+  the honor ledger by time-decayed weights; integer gongfen with largest-remainder conservation.
+  Clarified design rule: the 15% single-account cap constrains **voting** weight only, not payout shares.
+  Compute-only — real payouts (P1) = this calculation + human approval + licensed payment rails.
+
 ## [0.2.0] - 2026-11-30
 
 ### Added

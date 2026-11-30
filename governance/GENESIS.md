@@ -25,6 +25,9 @@
 3. 投票权重 = 挣得币 × 时间衰减因子，单账号上限 15%，详见 [docs/PROJECT_FRAMEWORK.md §10.1](../docs/PROJECT_FRAMEWORK.md)；
 4. 速览见 [docs/COINS.md](../docs/COINS.md)。
 
+**发放工具**：分成池的分配计算用 `python scripts/calc_payout.py --pool <金额>`（只算不发，
+整数守恒）。真实支付 = 该计算 + 人工审批 + 持牌通道打款，P1 激活。
+
 ## 当前角色
 
 | 角色 | 谁 | 依据 |
