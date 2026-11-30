@@ -25,14 +25,22 @@ TYPE_LABELS = {
     "commemorative": "纪念型 · COMMEMORATIVE",
 }
 
-# 大卫原画（公有领域）方形裁剪稿
-PAINTING = Path(__file__).resolve().parent.parent / "brand" / "paintings" / "napoleon-square.jpg"
-PAINTING_CREDIT = "Napoleon Crossing the Alps, Jacques-Louis David, 1801 — public domain"
+# 币心可选画：alps = 大卫原画（公有领域）；gallery = 创始人提供的馆藏画
+ARTS = {
+    "alps": (
+        Path(__file__).resolve().parent.parent / "brand" / "paintings" / "napoleon-square.jpg",
+        "Napoleon Crossing the Alps, Jacques-Louis David, 1801 — public domain",
+    ),
+    "gallery": (
+        Path(__file__).resolve().parent.parent / "brand" / "paintings" / "gallery-art-square.jpg",
+        "Gallery art contributed by the founder (provenance to be confirmed) — brand/paintings/",
+    ),
+}
 
 
-def painting_element(cx: int, cy: int, r: int = 127) -> str:
+def painting_element(cx: int, cy: int, art: str = "alps", r: int = 127) -> str:
     """币心油画：圆形裁剪 + 金环。"""
-    b64 = base64.b64encode(PAINTING.read_bytes()).decode()
+    b64 = base64.b64encode(ARTS[art][0].read_bytes()).decode()
     return f"""
   <g>
     <clipPath id="obv{cx}"><circle cx="{cx}" cy="{cy}" r="{r}"/></clipPath>
@@ -81,14 +89,14 @@ def coin_face(cx: int, cy: int) -> str:
   </g>"""
 
 
-def coin_svg(nickname: str, serial: str, coin_type: str, date: str) -> str:
+def coin_svg(nickname: str, serial: str, coin_type: str, date: str, art: str = "alps") -> str:
     type_label = TYPE_LABELS[coin_type]
     nick = esc(nickname)
     nick_size = 62 if len(nickname) <= 2 else (50 if len(nickname) <= 4 else (38 if len(nickname) <= 8 else 28))
     return f"""<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
   viewBox="0 0 880 460" font-family="Georgia,'Songti SC','STSong','SimSun',serif">
   <title>WorkerGuild 共和银币 · Republican Silver · {nick} · № {serial}</title>
-  <desc>Warlord-silver style honor coin. Obverse: {PAINTING_CREDIT}, beaded ring,
+  <desc>Warlord-silver style honor coin. Obverse: {ARTS[art][1]}, beaded ring,
   legend 荣誉银币, year 共和二百三十五年. Reverse: grain wreath (嘉禾),
   holder ID "{nickname}", {type_label}, serial № {serial}, minted {date}.</desc>
   <defs>
@@ -118,7 +126,7 @@ def coin_svg(nickname: str, serial: str, coin_type: str, date: str) -> str:
   </text>
   <text x="42" y="237" font-size="13" fill="#5A5E58" text-anchor="middle">◆</text>
   <text x="398" y="237" font-size="13" fill="#5A5E58" text-anchor="middle">◆</text>
-  {painting_element(220, 230)}
+  {painting_element(220, 230, art)}
 
   <!-- ═══ 反面：嘉禾环抱 · 持有人 ID ═══ -->
   {coin_face(660, 230)}
@@ -149,6 +157,7 @@ def main():
     ap.add_argument("--nickname", required=True, help="holder ID engraved on the reverse")
     ap.add_argument("--serial", required=True, help="serial number, e.g. 000001")
     ap.add_argument("--type", dest="coin_type", default="earned", choices=["earned", "commemorative"])
+    ap.add_argument("--art", default="alps", choices=["alps", "gallery"], help="obverse artwork")
     ap.add_argument("--holder", default=None, help="holder slug for the filename (default: derived from nickname)")
     ap.add_argument("--date", default=dt.date.today().isoformat())
     ap.add_argument("--out", default="governance/honor-coins/minted")
@@ -158,7 +167,7 @@ def main():
         sys.exit("serial must be 6 digits, e.g. 000001")
     holder = args.holder or re.sub(r"[^\w-]+", "-", args.nickname.strip().lower()).strip("-") or "holder"
 
-    svg = coin_svg(args.nickname, args.serial, args.coin_type, args.date)
+    svg = coin_svg(args.nickname, args.serial, args.coin_type, args.date, args.art)
     minidom.parseString(svg)  # 自检：良构 XML
 
     out = Path(args.out)

@@ -19,6 +19,10 @@
 **油画版权**：Jacques-Louis David, *Napoleon Crossing the Alps*, 1801——公有领域；裁剪稿存于
 [brand/paintings/napoleon-square.jpg](../../brand/paintings/napoleon-square.jpg)，来源与年代已写入每枚币的 `<desc>`。
 
+**可选正面画（--art）**：`alps`（默认，大卫原画）| `gallery`（创始人提供的馆藏画
+[brand/paintings/gallery-art-square.jpg](../../brand/paintings/gallery-art-square.jpg)，
+版权出处待考——**在来源确认前仅用于内部展示，不用于正式铸造**）。登录页的徽章画即用此幅。
+
 **历史沿革**：v0.2 的先驱系列（图灵/洛芙莱斯/霍珀/里奇纹章金币）已退役——创始人评定"不够好看"；
 先驱正面可作为未来变体重新提案（走 RFC）。
 
@@ -46,3 +50,4 @@ python scripts/make_honor_coin.py --nickname "你的ID" --serial 000042
 | `minted/example-000002.svg` | 示例 | 000002 | 挣得型 | 设计展示，非真实铸造 |
 | `minted/example-000003.svg` | 示例 | 000003 | 纪念型 | 设计展示 |
 | `minted/example-000004.svg` | 示例 | 000004 | 纪念型 | 设计展示 |
+| `minted/example-000005.svg` | 示例（Chef d'Atelier） | 000005 | 纪念型 | 设计展示（gallery 正面） |

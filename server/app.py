@@ -206,6 +206,9 @@ pre{background:#FFFEF8;border:1px solid var(--line);border-radius:10px;color:var
 .empty{color:var(--muted);font-size:13.5px;padding:10px 0;font-style:normal}
 #authbox .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 #authbox input{width:190px}
+.authflex{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+.medal{width:118px;height:118px;border-radius:50%;object-fit:cover;border:3px solid var(--gold);
+  box-shadow:0 3px 14px rgba(34,31,26,.18);flex:none;background:#E8E8E4}
 footer{color:var(--gold);font-size:11.5px;letter-spacing:1.2px;text-align:center;margin-top:34px;text-transform:uppercase}
 #userbar,#authbox{display:none}
 #taskbox{display:none}
@@ -242,13 +245,18 @@ footer{color:var(--gold);font-size:11.5px;letter-spacing:1.2px;text-align:center
 <div class="card" id="authbox">
   <div class="eyebrow" data-i18n="e1"></div>
   <h3 data-i18n="authTitle"></h3>
-  <div class="row">
-    <input id="u" data-i18n-ph="phUser">
-    <input id="p" type="password" data-i18n-ph="phPass">
-    <button class="ghost" style="margin-top:0" onclick="doAuth('login')" data-i18n="login"></button>
-    <button class="rouge" style="margin-top:0" onclick="doAuth('register')" data-i18n="register"></button>
+  <div class="authflex">
+    <img class="medal" src="/brand/paintings/gallery-art-square.jpg" alt="WorkerGuild gallery art">
+    <div style="flex:1;min-width:220px">
+      <div class="row">
+        <input id="u" data-i18n-ph="phUser">
+        <input id="p" type="password" data-i18n-ph="phPass">
+        <button class="ghost" style="margin-top:0" onclick="doAuth('login')" data-i18n="login"></button>
+        <button class="rouge" style="margin-top:0" onclick="doAuth('register')" data-i18n="register"></button>
+      </div>
+      <div class="muted" style="margin-top:10px" data-i18n="authHint"></div>
+    </div>
   </div>
-  <div class="muted" style="margin-top:10px" data-i18n="authHint"></div>
 </div>
 
 <div id="taskbox">
