@@ -22,13 +22,13 @@ from fastapi import Cookie, FastAPI, HTTPException, Response
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
-from workerguild import units
+from workerguild import __version__, units
 from workerguild.auth import UserStore
 from workerguild.contributions import ID_RE, create_worker, load_assets, save_asset, validate_capabilities
 from workerguild.ledger import LedgerError
 from workerguild.pipeline import Market
 
-app = FastAPI(title="WorkerGuild · 百工", version="0.6.1")
+app = FastAPI(title="WorkerGuild · 百工", version=__version__)
 market = Market()
 users = UserStore(market.data_dir / "users.sqlite")
 
@@ -81,6 +81,7 @@ def workers():
         {
             "worker_id": w.worker_id,
             "display_name": w.display_name,
+            "display_name_en": w.display_name_en,
             "price": units.fmt(w.price_gongfen),
             "capabilities": w.capabilities,
             "description": w.description,
@@ -194,6 +195,7 @@ def assets(guild_session: Optional[str] = Cookie(None)):
             {
                 "worker_id": w.worker_id,
                 "display_name": w.display_name,
+                "display_name_en": w.display_name_en,
                 "price": units.fmt(w.price_gongfen),
                 "author": w.author,
                 "requires_model": w.requires_model,
@@ -411,7 +413,7 @@ footer{color:var(--gold);font-size:11.5px;letter-spacing:1.2px;text-align:center
 
 <header>
   <div class="brand">
-    <img src="/brand/napoleon.svg?v=2" alt="WorkerGuild">
+    <img src="/brand/napoleon.svg?v=3" alt="WorkerGuild">
     <div>
       <h1>WorkerGuild <span style="font-weight:400">· 百工</span></h1>
       <div class="motto" data-i18n="motto"></div>
@@ -684,6 +686,9 @@ const NOICON='<svg width="10" height="10" viewBox="0 0 12 12"><path d="M2.5 2.5l
 let LANG = localStorage.getItem('guild_lang');
 if (!['zh','en','fr'].includes(LANG)) LANG = (navigator.language||'').startsWith('zh') ? 'zh' : (navigator.language||'').startsWith('fr') ? 'fr' : 'en';
 const t = k => I18N[LANG][k];
+// 非中文界面：金额单位与工人的英文展示名
+const money = s => (typeof s === 'string' && LANG !== 'zh') ? s.replace('工人币', 'coins') : s;
+const wname = w => (LANG !== 'zh' && w.display_name_en) ? w.display_name_en : w.display_name;
 
 function applyI18n(){
   document.documentElement.lang = LANG === 'zh' ? 'zh-CN' : LANG;
@@ -704,14 +709,14 @@ async function loadMe(){
   document.getElementById('taskbox').style.display = logged ? 'block' : 'none';
   if(!logged) return;
   document.getElementById('who').textContent = t('hello') + d.username;
-  document.getElementById('bal').textContent = d.balance;
+  document.getElementById('bal').textContent = money(d.balance);
   document.getElementById('hon').textContent = '× ' + d.honor;
   const h = document.getElementById('history');
   h.innerHTML = d.tasks.length
     ? `<table><tr><th>${t('thTask')}</th><th>${t('thWorker')}</th><th>${t('thResult')}</th><th>${t('thAmount')}</th></tr>` +
       d.tasks.map(x => `<tr><td>${x.task_id}</td><td>${x.worker_id}</td>
         <td><span class="badge ${x.passed ? 'ok' : 'bad'}">${x.passed ? OKICON : NOICON} ${x.passed ? t('settled') : t('refunded')}</span></td>
-        <td>${x.budget}</td></tr>`).join('') + '</table>'
+        <td>${money(x.budget)}</td></tr>`).join('') + '</table>'
     : `<div class="empty">${t('empty')}</div>`;
   loadActivity();
 }
@@ -722,23 +727,26 @@ async function loadActivity(){
   const [a, me] = await Promise.all([fetch('/api/activity').then(r=>r.json()), fetch('/api/me').then(r=>r.json())]);
   document.getElementById('acTasks').textContent = a.platform.tasks;
   document.getElementById('acRate').textContent = a.platform.settle_rate == null ? '—' : Math.round(a.platform.settle_rate*100) + '%';
-  document.getElementById('acVolume').textContent = a.platform.volume;
-  document.getElementById('acEarn').textContent = me.earnings || '0';
+  document.getElementById('acVolume').textContent = money(a.platform.volume);
+  document.getElementById('acEarn').textContent = money(me.earnings || '0');
   const lanes = {RUN: [], OK: [], BAD: []};
   a.tasks.forEach(x => {
-    const card = `<div class="tcard"><b>${x.worker_id}</b> · ${x.budget}<div class="m">${x.task_id} · ${x.buyer} ${ago(x.ts)}</div></div>`;
+    const card = `<div class="tcard"><b>${x.worker_id}</b> · ${money(x.budget)}<div class="m">${x.task_id} · ${x.buyer} ${ago(x.ts)}</div></div>`;
     (x.state === 'SETTLED' ? lanes.OK : x.state === 'REFUNDED' ? lanes.BAD : lanes.RUN).push(card);
   });
-  document.getElementById('laneRun').innerHTML = lanes.RUN.join('') || `<div class="empty">—</div>`;
-  document.getElementById('laneSettled').innerHTML = lanes.OK.join('') || `<div class="empty">—</div>`;
-  document.getElementById('laneRefunded').innerHTML = lanes.BAD.join('') || `<div class="empty">—</div>`;
+  // 每条泳道最多显示 8 张卡，其余折叠成「+N」，避免一列无限往下排
+  const MAX = 8;
+  const lane = (list, id) => document.getElementById(id).innerHTML =
+    list.slice(0, MAX).join('') + (list.length ? '' : `<div class="empty">—</div>`) +
+    (list.length > MAX ? `<div class="empty">+${list.length - MAX}</div>` : '');
+  lane(lanes.RUN, 'laneRun'); lane(lanes.OK, 'laneSettled'); lane(lanes.BAD, 'laneRefunded');
   const aw = await (await fetch('/api/assets')).json();
   const mine = aw.workers.filter(w => w.mine);
   document.getElementById('myperf').innerHTML = mine.length
     ? `<table><tr><th>${t('thWorker')}</th><th>${t('thRuns')}</th><th>${t('thRate')}</th></tr>` +
       mine.map(w => {
         const rate = w.runs ? Math.round(100 * w.success / w.runs) + '%' : '—';
-        return `<tr><td>${w.display_name}</td><td>${w.runs}</td><td>${rate} / ${Math.round(w.claimed_success_rate*100)}%</td></tr>`;
+        return `<tr><td>${wname(w)}</td><td>${w.runs}</td><td>${rate} / ${Math.round(w.claimed_success_rate*100)}%</td></tr>`;
       }).join('') + '</table>'
     : `<div class="empty">${t('noMine')}</div>`;
 }
@@ -758,7 +766,7 @@ async function fillWorkers(){
   const auto = document.createElement('option'); auto.value='auto'; auto.textContent=t('autoOpt'); sel.appendChild(auto);
   WORKERS = await (await fetch('/api/workers')).json();
   WORKERS.forEach(w=>{ const o=document.createElement('option'); o.value=w.worker_id;
-    o.textContent=`${w.display_name} · ${w.price}${w.verified ? '' : ' · ' + t('unverified')}`; sel.appendChild(o); });
+    o.textContent=`${wname(w)} · ${money(w.price)}${w.verified ? '' : ' · ' + t('unverified')}`; sel.appendChild(o); });
   // 任务类型 = 已验收工人的能力标签：自动派单只在这些工人里选
   const tags = [...new Set(WORKERS.filter(w=>w.verified).flatMap(w=>w.capabilities))].sort();
   tsel.innerHTML = tags.map(x=>`<option value="${x}">${x}</option>`).join('') || `<option value="">—</option>`;
@@ -783,7 +791,7 @@ async function uploadAsset(){
 async function loadAssets(){
   const d = await (await fetch('/api/assets')).json();
   document.getElementById('regworkers').innerHTML = d.workers.map(w =>
-    `<span class="pill">${w.display_name} · ${w.price}${w.verified ? '' : ' · ' + t('unverified')}${w.mine ? ' ★' : ''}</span>`).join(' ') ||
+    `<span class="pill">${wname(w)} · ${money(w.price)}${w.verified ? '' : ' · ' + t('unverified')}${w.mine ? ' ★' : ''}</span>`).join(' ') ||
     `<div class="empty">—</div>`;
   document.getElementById('regassets').innerHTML = d.registry.length
     ? d.registry.map(a => `<span class="pill">${a.type.toUpperCase()} · ${a.name}</span>`).join(' ')
@@ -818,7 +826,7 @@ async function go(){
   renderSteps(finalOk);
   out.innerHTML=(finalOk?'<span class="badge ok">'+OKICON+' '+t('stateSettled')+'</span>'
       :'<span class="badge bad">'+NOICON+' '+t('stateRefunded')+'</span>')
-    +`\\n${t('kTask')}: ${d.task_id}   ${t('kWorker')}: ${d.worker_id}   ${t('kEscrow')}: ${d.budget}   ${t('kBal')}: ${d.balance}`
+    +`\\n${t('kTask')}: ${d.task_id}   ${t('kWorker')}: ${d.worker_id}   ${t('kEscrow')}: ${money(d.budget)}   ${t('kBal')}: ${money(d.balance)}`
     +`\\n${t('verify')}: `+JSON.stringify(d.verify,null,2)
     +(d.error?`\\n${t('error')}: ${d.error}`
       :`\\n${t('output')}:\\n`+(typeof d.output==='string'?d.output:JSON.stringify(d.output,null,2)));

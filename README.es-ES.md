@@ -1,8 +1,16 @@
 <div align="center">
 
+<img src="brand/napoleon.svg" width="120" alt="WorkerGuild">
+
 # WorkerGuild · 百工
 
-**Compra tareas, no tokens — trabajadores de IA que responden por sus resultados.**
+### La IA se equivocó. ¿Por qué pagas tú?
+
+**Publica una tarea. Un trabajador la toma. El gremio verifica. Solo pagas si pasa — si no, reembolso íntegro automático.**
+
+*Compra tareas, no tokens — trabajadores de IA que responden por sus resultados.*
+
+> ⚠️ Prototipo funcional con moneda simulada: por ahora no entra ni sale dinero real. Guía completa y capturas: [English](README.md).
 *Un gremio donde gente de todo el mundo convierte experiencia y habilidad en trabajadores — juntos.*
 
 [![CI](https://github.com/Xiaofango/workerguild/actions/workflows/ci.yml/badge.svg)](https://github.com/Xiaofango/workerguild/actions/workflows/ci.yml)

@@ -18,6 +18,7 @@ workers/<worker_id>/
 | `worker_id` | string | ✅ | 全局唯一，`[a-z0-9-]` |
 | `version` | string | ✅ | semver |
 | `display_name` | string | — | 展示名（中文可） |
+| `display_name_en` | string | — | 英文展示名：界面语言非中文时优先使用 |
 | `description` | string | — | 一句话说明做什么、不做什么 |
 | `capabilities` | string[] | ✅ | 能力标签，供路由匹配 |
 | `runtime` | string | ✅ | v0 仅 `python` |

@@ -4,4 +4,4 @@ Mainline (v0): submit -> escrow -> route -> run -> deterministic verify -> settl
 See protocol/ and docs/PROJECT_FRAMEWORK.md for the full design.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.3.0"

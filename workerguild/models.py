@@ -21,6 +21,7 @@ class WorkerSpec:
     author: str
     dir: Path
     # 献纳宣言（contributions）：作者声明所需模型与预估成功率，供派单作先验
+    display_name_en: str = ""  # 界面语言非中文时优先使用的展示名
     requires_model: str = ""
     claimed_success_rate: float = 0.5
     # 未验收的工人不进入自动派单；缺省 false（fail-closed），内置工人显式声明 verified: true
@@ -33,6 +34,7 @@ class WorkerSpec:
             worker_id=raw["worker_id"],
             version=str(raw.get("version", "0.0.0")),
             display_name=raw.get("display_name", raw["worker_id"]),
+            display_name_en=str(raw.get("display_name_en", "")),
             description=raw.get("description", ""),
             capabilities=list(raw.get("capabilities", [])),
             runtime=raw.get("runtime", "python"),

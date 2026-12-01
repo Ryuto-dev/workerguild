@@ -3,7 +3,7 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](https://semver.org/).
 
-## [Unreleased]
+## [0.3.0] - 2026-12-01
 
 ### Added
 - Payout calculator (`workerguild/payout.py` + `scripts/calc_payout.py`): distributes a revenue-share pool over
@@ -20,8 +20,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](
 - Maintainer tools: `scripts/verify_worker.py` (admit an uploaded worker into auto-dispatch) and `scripts/bind_honor.py` (bind a honor-ledger holder to a platform account).
 - Manifest fields `verified` / `requires_model` / `claimed_success_rate` documented in the Worker Spec and its schema.
 - README (en, zh-CN): "Inside the web app" section describing the multi-user platform.
+- **Contribution scorecard** ([`governance/CONTRIBUTION_SCORECARD.md`](governance/CONTRIBUTION_SCORECARD.md)): the published table that determines how many honor coins each kind of contribution mints.
+- **README rewritten** around the problem and the promise, with real screenshots of the web app (`docs/screenshots/`) and a mermaid flow; the other six language READMEs get the same new headline and a plain "simulated money" status line.
+- Worker Spec: optional `display_name_en` (built-in workers carry English display names for non-Chinese UIs); the web UI translates amounts and lanes are capped at eight cards per lane.
 
 ### Fixed
+- **Header logo was a broken image**: `brand/napoleon.svg` had been committed with an unfilled `{b64}` placeholder instead of the painting data (880 bytes). Rebuilt with the embedded painting; a test now fails on any brand SVG that contains a placeholder or an empty embedded image, and the page references the logo as `?v=3` so browsers drop the cached broken copy.
 - **Windows / non-UTF-8 consoles**: the runner pins UTF-8 for the worker's stdin/stdout (`encoding="utf-8"` + `PYTHONIOENCODING`). Previously any task containing text outside the console code page raised `UnicodeEncodeError` on cp1252 systems — this is why every Windows CI job failed.
 - **CLI scripts pin the console to UTF-8** (`workerguild.cli.utf8_console`): `scripts/demo.py` crashed with `UnicodeEncodeError` on cp1252 consoles as soon as it printed a Chinese heading.
 - **Unverified uploads never auto-dispatched.** A worker that returned its input unchanged and claimed a 99% success rate used to win every auto-dispatched task and get paid. `verified` defaults to `false`; a maintainer admits a worker with `scripts/verify_worker.py`.

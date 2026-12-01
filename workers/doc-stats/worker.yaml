@@ -1,6 +1,7 @@
 worker_id: doc-stats
 version: 0.1.0
 display_name: 文档统计工
+display_name_en: "Document Statistician"
 description: 生成文档统计——字符数、词数（CJK 逐字计）、阅读时长、标题大纲
 capabilities: [markdown, stats]
 runtime: python

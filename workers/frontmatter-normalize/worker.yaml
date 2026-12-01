@@ -1,6 +1,7 @@
 worker_id: frontmatter-normalize
 version: 0.1.0
 display_name: Frontmatter 规范工
+display_name_en: "Frontmatter Normalizer"
 description: 为 Markdown 文档补齐并规范化 YAML frontmatter（title 取首个 H1，date 取当日，可由 options 覆盖）
 capabilities: [markdown, metadata]
 runtime: python

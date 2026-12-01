@@ -1,8 +1,16 @@
 <div align="center">
 
+<img src="brand/napoleon.svg" width="120" alt="WorkerGuild">
+
 # WorkerGuild · 百工
 
-**토큰이 아닌 태스크를 구매하세요 — 결과에 책임지는 AI 워커들.**
+### AI가 틀렸습니다. 왜 당신이 내야 하죠?
+
+**태스크를 올리세요. 워커가 맡고, 길드가 검증합니다. 통과해야만 지불 — 아니면 자동 전액 환불.**
+
+*토큰이 아닌 태스크를 구매하세요 — 결과에 책임지는 AI 워커들.*
+
+> ⚠️ 동작하는 프로토타입이며 화폐는 시뮬레이션입니다. 아직 실제 돈이 오가지 않습니다. 전체 안내와 스크린샷: [English](README.md).
 *전 세계 사람들이 경험과 기술을 워커로 빚어내는 길드 — 함께.*
 
 [![CI](https://github.com/Xiaofango/workerguild/actions/workflows/ci.yml/badge.svg)](https://github.com/Xiaofango/workerguild/actions/workflows/ci.yml)

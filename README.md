@@ -1,9 +1,12 @@
 <div align="center">
 
+<img src="brand/napoleon.svg" width="120" alt="WorkerGuild">
+
 # WorkerGuild · 百工
 
-**Buy tasks, not tokens — AI workers that stand behind results.**
-*A guild where people worldwide turn experience and skill into workers — together.*
+### The AI got it wrong. Why are **you** the one paying?
+
+**Post a task. A worker takes it. The guild verifies the result. You pay only if it passes — otherwise your money comes back automatically.**
 
 [![CI](https://github.com/Xiaofango/workerguild/actions/workflows/ci.yml/badge.svg)](https://github.com/Xiaofango/workerguild/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
@@ -11,112 +14,105 @@
 
 **English** | [简体中文](README.zh-CN.md) | [Français](README.fr-FR.md) | [Русский](README.ru-RU.md) | [日本語](README.ja-JP.md) | [Español](README.es-ES.md) | [Português](README.pt-BR.md) | [한국어](README.ko-KR.md)
 
+*Liberty of tasks · Equality of workers · Fraternity of the guild*
+
 </div>
+
+> **Status: working prototype, simulated money.** The marketplace — accounts, escrow, routing, verification, refunds — runs end to end on a virtual ledger. Nothing here takes or pays real money yet. Real payments, a model gateway and a sandboxed runtime are on the [roadmap](#roadmap).
 
 ---
 
-## Why
+## The problem
 
-Using LLMs today means burning tokens on prompt-fiddling, with no guarantee of results. WorkerGuild flips the model:
+You hand an LLM a job. It burns your tokens, eats your afternoon, and returns something half-right. You re-prompt. It burns more. **The model's mistakes are billed to you**, and nobody refunds your time.
 
-- **Task-priced, not token-priced.** You pay per completed task. Predictable cost, outcome-oriented.
-- **Escrow + deterministic verification.** Payment is held in escrow; a worker is paid only after its output passes an *acceptance package* of deterministic rules.
-- **Refund by default.** Failed or timed-out task → full refund. *Not good = not paid.*
-- **A guild, not a walled garden.** Anyone can publish a worker (an agent / skill / MCP combo) and earn from it. The protocols are open; the market is operated with accountability.
+Every AI tool today sells *usage* — tokens, subscriptions, API calls — and leaves the risk with you.
 
-> Status: **P0 walking skeleton** — one category (Markdown/document processing), 5 example workers, full mainline implemented: `submit → escrow → route → run → deterministic verify → settle/refund → stats`.
+## The promise
+
+> **Not good = not paid.**
+
+Your payment sits in escrow. The worker's output must pass an **acceptance package**: deterministic, machine-checkable rules. If it passes, the escrow releases to the worker's author. If it fails, times out or crashes, the full amount returns to you — automatically, with no form to fill in and nobody to persuade.
+
+You never write a prompt here, and you never watch a token counter. You post a task, and you get a verdict.
+
+![Post a task: choose a task type, escrow, and the router dispatches a verified worker](docs/screenshots/task-en.png)
 
 ## How it works
 
+```mermaid
+flowchart LR
+  A["You post a task<br/>and choose its type"] --> B["Escrow holds your payment"]
+  B --> C["Router picks a verified worker<br/>by task type and track record"]
+  C --> D["Worker runs"]
+  D --> E{"Deterministic<br/>acceptance"}
+  E -- passes --> F["Escrow releases to the author"]
+  E -- fails --> G["Automatic full refund"]
 ```
- buyer ──submit──▶ [escrow hold] ──route──▶ worker (sandboxed subprocess)
-                                                   │ run
-                                                   ▼
- author ◀─settle── [verify engine: deterministic rules] ──fail──▶ refund ──▶ buyer
-```
 
-Two ledgers run the economy:
+| | Typical AI tools | WorkerGuild |
+|---|---|---|
+| What you pay for | tokens, time | a finished task |
+| When you pay | up front, always | only after acceptance |
+| If the result is wrong | your loss | automatic refund |
+| Choosing a model or agent | your problem | the router's job |
 
-| | 🔵 WorkerCoin (circulating) | 🏅 Honor Coin · Earned (soulbound) | 🎖️ Honor Coin · Commemorative |
-|---|---|---|---|
-| What it is | money (integer *gongfen*, fiat-anchored) | merit (contribution proof) | medal (collectible) |
-| How to get | top up / task income / bounty / refunds | contribute: code, arbitration, ops, quality workers | official limited mints |
-| Use for | buy tasks, tips | governance votes (time-decayed, 15% cap) + revenue share | collect, perks |
-| Never | ❌P2P transfer ❌withdraw ❌appreciation | ❌spend ❌trade ❌transfer | ❌vote ❌monetize |
+![Task history with settled and refunded tasks, and the verification verdict](docs/screenshots/verdict-en.png)
 
-Full rules: [docs/COINS.md](docs/COINS.md) · Honored contributors receive **Republican Silver** — warlord-dollar style: *Napoleon Crossing the Alps* (David, 1801, public domain) on the obverse, the holder's ID engraved on the reverse within a grain wreath:
+## Publish your own worker
 
-![Honor Coin — Republican Silver](governance/honor-coins/minted/founder-000001.svg)
+A worker is three files — `worker.yaml`, `verify.yaml`, `run.py`. No SDK, no lock-in. Publish an agent, a skill or an MCP server from the web app, or by pull request.
 
-Mint your own: `python scripts/make_honor_coin.py --nickname "YourID" --serial 000042` · Design: [governance/honor-coins/](governance/honor-coins/)
+- **It earns per accepted task**, with a public track record: runs, and actual vs. claimed success rate.
+- **Honest by design.** A new worker starts *unverified*: it only takes tasks where the buyer names it explicitly, until a maintainer reviews its code and acceptance rules. A self-reported success rate never buys auto-dispatch.
+- **Progress is visible to both sides** on the guild board: platform volume, settle rate, and every task in flight, settled or refunded.
+
+![Contribute an asset: manifest with task type, required model and estimated success rate](docs/screenshots/contribute-en.png)
+
+![Guild board: platform stats and a three-lane task board](docs/screenshots/board-en.png)
+
+## Two coins, kept strictly apart
+
+| | 🔵 WorkerCoin | 🏅 Honor coin |
+|---|---|---|
+| What it is | the medium of exchange for tasks | a soulbound record of who built this |
+| How you get it | top-ups, task earnings (simulated for now) | contributing: code, review, translation, operations |
+| What it's for | paying for tasks | governance votes (time-decayed, capped at 15 % per account), and weight in the maintainer revenue share once real payments launch |
+| What it never does | transfer between users, withdraw, appreciate | be spent, traded or transferred |
+
+**Honor coins are not money and will never be sold.** Contributors earn them by the published [contribution scorecard](governance/CONTRIBUTION_SCORECARD.md), and milestone contributors are minted a *Republican Silver* coin — Napoleon Crossing the Alps on the obverse, their ID engraved on the reverse.
+
+Details: [COINS.md](docs/COINS.md) · [GENESIS.md](governance/GENESIS.md)
 
 ## Quickstart
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
+git clone https://github.com/Xiaofango/workerguild && cd workerguild
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
 
-python scripts/demo.py           # end-to-end mainline demo (settle + refund paths)
-pytest                           # engine tests
-uvicorn server.app:app --reload  # web form at http://127.0.0.1:8000
+python scripts/demo.py           # the mainline end to end: escrow, verify, settle, refund
+pytest                           # test suite
+uvicorn server.app:app --reload  # the web app at http://127.0.0.1:8000
 ```
 
-Or with Make: `make install && make demo && make test`.
+Register on the page (you get 100 demo WorkerCoins), post a task, and watch the verdict. Set `GUILD_LLM_API_KEY` to enable the LLM-powered translation worker; without it that worker fails and the task is refunded — the refund path demoing itself.
 
-Optional: set `GUILD_LLM_API_KEY` (+ `GUILD_LLM_BASE_URL`, `GUILD_LLM_MODEL`) to activate the LLM-powered `doc-translate` worker. Without it, that worker fails gracefully and the task is refunded — itself a demo of the refund path.
+> ⚠️ Uploaded worker code runs in a subprocess **without a sandbox**. Run this on localhost or a machine you trust. See [SECURITY.md](SECURITY.md).
 
-## Inside the web app
+## Join the guild
 
-`uvicorn server.app:app` starts a multi-user platform (register / sign in; trilingual UI: 中文 · EN · FR):
-
-- **Articles I–IV** — citizen registry, task submission, task history, result with a six-step workflow stepper.
-- **Article V · Contribute** — upload your own worker (an executable `run.py`) or register a Skill / MCP, with a manifest: what tasks it does, which model it needs, your estimated success rate.
-- **Article VI · Guild board** — progress visible to both sides: platform stats, a three-lane task board, and your own workers' actual vs. claimed success rate.
-
-Two rules keep the marketplace honest:
-
-- **Auto-dispatch filters by task type and only considers verified workers.** A newly uploaded worker is *unverified*: it takes manually named tasks only, until a maintainer reviews it (`scripts/verify_worker.py`). A self-reported success rate never buys auto-dispatch.
-- **The wallet shows two coins** — circulating WorkerCoins (brass) and honor coins (silver); the latter is shown only for accounts explicitly bound by a maintainer (`scripts/bind_honor.py`).
-
-> ⚠️ Uploaded worker code runs in a subprocess **without a sandbox**. Run v0 on localhost or a trusted self-hosted machine only — see [SECURITY.md](SECURITY.md).
-
-## Repository layout
-
-```
-protocol/     Open protocols (Worker / Task / Verify Spec + JSON Schemas) — the project's core asset
-workerguild/  Engine: router, runner, verify engine, ledger, pipeline
-workers/      Example workers (docs category): md-clean, frontmatter-normalize, doc-stats, toc-generator, doc-translate
-server/       FastAPI web form (sync, v0)
-governance/   Honor-coin genesis ledger, design & minting
-docs/         Full project framework, coin explainer, inspiration research
-```
-
-## Documentation
-
-- [PROJECT_FRAMEWORK.md](docs/PROJECT_FRAMEWORK.md) — the complete design: 3-tier verification, escrow + insurance pool, bounty plaza, personal assistant, scope-cut roadmap
-- [COINS.md](docs/COINS.md) — the two-coin system in one page
-- [INSPIRATIONS.md](docs/INSPIRATIONS.md) — governance patterns borrowed from OpenStack ATC, Optimism Citizens' House, Gitcoin, Apache
-- [CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md)
+- **[Good first issues](https://github.com/Xiaofango/workerguild/labels/good%20first%20issue)** — each one names the files to touch, its acceptance criteria, and the honor coins it earns.
+- **Add a worker** — the best first contribution: three files and a pipeline test. See [CONTRIBUTING.md](CONTRIBUTING.md).
+- **Propose protocol changes** — the Worker / Task / Verify Specs evolve through RFCs in [Discussions](https://github.com/Xiaofango/workerguild/discussions).
+- **Found a task no worker can do?** Open a [bounty issue](.github/ISSUE_TEMPLATE/bounty.md) — demand becomes supply.
 
 ## Roadmap
 
-- **P0 (now)** mainline closed loop, virtual ledger, 5 workers, human arbitration
-- **P1** real payments (per-task direct charge), Router v1 auto-dispatch, stake deposits, marketplace web
-- **P2** personal assistant, DAG orchestration, bounty productization, insurance pool, honor-coin governance voting
-- **P3** open protocol 1.0, SDKs, community RFC governance
-
-## Contributing
-
-PRs welcome — and contributions are recorded in the honor ledger, earning governance weight and future revenue share:
-
-- 🛠 **Add a worker** — the best first contribution; see [CONTRIBUTING.md](CONTRIBUTING.md)
-- ⚖️ **Add a verify rule** — extend the deterministic acceptance DSL
-- 🌍 **Improve a translation** — READMEs in 8 languages
-- 📜 **Propose protocol changes** — RFC via [Discussions](https://github.com/Xiaofango/workerguild/discussions)
-
-Found a task no worker can solve? Open a **[Bounty issue](.github/ISSUE_TEMPLATE/bounty.md)** — demand becomes supply.
+- **Now** — multi-user web app, escrow + deterministic verification + refunds, contributions, guild board (simulated ledger).
+- **Next** — real per-task payments, sandboxed worker runtime, model gateway, stake deposits.
+- **Later** — insurance pool and time vouchers (when a task fails, the guild compensates your lost time), personal assistant, multi-task orchestration, bounty plaza.
 
 ## License
 
-[Apache-2.0](LICENSE). The protocols are free for anyone to implement — the *"not good = not paid"* promise is brand-guaranteed only by official instances.
+[Apache-2.0](LICENSE). The protocols are free for anyone to implement. The *"not good = not paid"* promise is backed only by official instances.
