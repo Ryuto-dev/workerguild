@@ -446,7 +446,7 @@ footer{color:var(--gold);font-size:11.5px;letter-spacing:1.2px;text-align:center
   <div class="eyebrow" data-i18n="e1"></div>
   <h3 data-i18n="authTitle"></h3>
   <div class="authflex">
-    <img class="medal" id="medal" src="/brand/paintings/gallery-art-square.jpg" alt="WorkerGuild gallery art">
+    <img class="medal" src="/brand/paintings/napoleon-square.jpg" alt="Napoleon Crossing the Alps, Jacques-Louis David, 1801">
     <div style="flex:1;min-width:220px">
       <div class="row">
         <input id="u" data-i18n-ph="phUser">
@@ -834,9 +834,6 @@ async function go(){
 }
 applyI18n(); loadMe(); fillWorkers(); loadAssets(); toggleType();
 document.getElementById('out').textContent = t('waiting');
-// 馆藏轮换：登录徽章画每次访问随机展示
-const GALLERY = ['/brand/paintings/gallery-art-square.jpg', '/brand/paintings/gallery-2-square.jpg'];
-document.getElementById('medal').src = GALLERY[Math.floor(Math.random() * GALLERY.length)];
 </script></body></html>"""
 
 

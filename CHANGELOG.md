@@ -3,6 +3,15 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+### Removed
+- Two images of unverifiable provenance (`brand/paintings/gallery-*`) and the two example coins that embedded them. The repository only ships assets whose licence can be verified — see [`brand/CREDITS.md`](brand/CREDITS.md). The files remain in git history.
+
+### Added
+- The six other language READMEs (fr, ru, ja, es, pt, ko) now carry the full new structure: problem, promise, flow diagram, screenshots, two coins, quickstart, how to join. `tests/test_readmes.py` keeps all eight READMEs on the same skeleton.
+- `brand/CREDITS.md`: every non-code asset with its source and licence, and the rule for admitting new ones.
+
 ## [0.3.0] - 2026-12-01
 
 ### Added
