@@ -17,6 +17,25 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](
   with Napoleonic bee), `logo.svg` (cockarde & cog), `paintings/napoleon-alps.jpg` (public-domain source).
 - French Revolution identity for the web app: parchment & ink palette, engraved serif (Didot/宋体),
   tricolor bars, Article I–IV card numbering; language switcher now trilingual (中文 / EN / FR).
+- Maintainer tools: `scripts/verify_worker.py` (admit an uploaded worker into auto-dispatch) and `scripts/bind_honor.py` (bind a honor-ledger holder to a platform account).
+- Manifest fields `verified` / `requires_model` / `claimed_success_rate` documented in the Worker Spec and its schema.
+- README (en, zh-CN): "Inside the web app" section describing the multi-user platform.
+
+### Fixed
+- **Windows / non-UTF-8 consoles**: the runner pins UTF-8 for the worker's stdin/stdout (`encoding="utf-8"` + `PYTHONIOENCODING`). Previously any task containing text outside the console code page raised `UnicodeEncodeError` on cp1252 systems — this is why every Windows CI job failed.
+- **Unverified uploads never auto-dispatched.** A worker that returned its input unchanged and claimed a 99% success rate used to win every auto-dispatched task and get paid. `verified` defaults to `false`; a maintainer admits a worker with `scripts/verify_worker.py`.
+- **Auto-dispatch requires a task type.** The form gained a "task type" selector; `/api/tasks` rejects tag-less auto dispatch instead of picking the cheapest worker regardless of the task.
+- **Malformed capability tags rejected** and manifests are written with `yaml.safe_dump`. A tag containing a newline used to produce an unparseable `worker.yaml` that made the server unbootable.
+- **The registry tolerates broken files**: one bad `worker.yaml` is skipped and reported instead of aborting startup; uploads can no longer shadow built-in workers.
+- **Uploads land in `state/uploads/workers/`** (git-ignored) instead of the repository's `workers/` directory.
+- **Reserved usernames** (`escrow`, `platform`, `mint`) can no longer be registered — they collided with ledger accounts.
+- **Honor coins require an explicit binding.** Registering a username matching a ledger holder no longer displays someone else's honor coins.
+- **Insufficient balance returns 400** instead of 500.
+- **Funds can no longer get stuck in escrow**: any exception raised after escrow becomes a failed task with a full refund.
+
+### Changed
+- CI matrix covers Python 3.10–3.12 (3.9 is no longer available on `ubuntu-latest`); `requires-python` is now `>=3.10`.
+- Drift fixes: framework title, `COINS.md` (retired Pioneer series), `CONTRIBUTING.md` test count.
 
 ## [0.2.0] - 2026-11-30
 

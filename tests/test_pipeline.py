@@ -68,3 +68,31 @@ def test_toc_worker(tmp_path):
     assert t.state == "SETTLED"
     assert "## 目录" in t.result["output"]["content"]
     assert "[A](#a)" in t.result["output"]["content"]
+
+
+def test_unexpected_error_after_escrow_refunds_buyer(tmp_path, monkeypatch):
+    """托管之后的意外异常必须落到退款，买方的钱不能停在托管账户里。"""
+    import workerguild.pipeline as pipeline_mod
+
+    def boom(spec, payload, timeout_s=None):
+        raise RuntimeError("simulated failure after escrow")
+
+    monkeypatch.setattr(pipeline_mod, "run_worker", boom)
+    m = mk(tmp_path)
+    before = m.ledger.balance("buyer_demo")
+    t = m.submit(goal="x", content="# A\n\n## B\n", worker_id="md-clean")
+    assert t.state == "REFUNDED"
+    assert t.verify_report["results"][0]["id"] == "internal_error"
+    assert m.ledger.balance("buyer_demo") == before
+    assert m.ledger.balance("escrow") == 0
+    assert m.ledger.total_gongfen() == 0
+
+
+def test_task_content_is_utf8_regardless_of_console_encoding(tmp_path, monkeypatch):
+    """模拟西欧 Windows 控制台（cp1252）：含中文的任务照常结算，而不是编码失败。"""
+    monkeypatch.setenv("PYTHONIOENCODING", "cp1252")
+    m = mk(tmp_path)
+    text = "# 标题\n\n## 小节\n\nПривет мир — déjà vu\n"
+    t = m.submit(goal="clean", content=text, worker_id="md-clean")
+    assert t.state == "SETTLED"
+    assert "Привет мир — déjà vu" in t.result["output"]["content"]

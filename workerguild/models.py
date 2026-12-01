@@ -23,6 +23,8 @@ class WorkerSpec:
     # 献纳宣言（contributions）：作者声明所需模型与预估成功率，供派单作先验
     requires_model: str = ""
     claimed_success_rate: float = 0.5
+    # 未验收的工人不进入自动派单；缺省 false（fail-closed），内置工人显式声明 verified: true
+    verified: bool = False
 
     @classmethod
     def from_yaml(cls, path: Path) -> "WorkerSpec":
@@ -42,6 +44,7 @@ class WorkerSpec:
             dir=path.parent,
             requires_model=str(raw.get("requires_model", "")),
             claimed_success_rate=float(raw.get("claimed_success_rate", 0.5)),
+            verified=bool(raw.get("verified", False)),
         )
 
 

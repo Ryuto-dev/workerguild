@@ -25,7 +25,9 @@ class Market:
         self.workers_dir = Path(workers_dir) if workers_dir else root / "workers"
 
         self.ledger = Ledger(self.data_dir / "ledger.sqlite")
-        self.registry = Registry(self.workers_dir)
+        # 献纳的工人落在 <data_dir>/uploads/workers/（git 忽略），仓库的 workers/ 目录只放内置工人
+        self.uploads_dir = self.data_dir / "uploads" / "workers"
+        self.registry = Registry(self.workers_dir, extra_dirs=[self.uploads_dir])
         self.verify_engine = VerifyEngine()
         self._lock = threading.Lock()
 
@@ -104,6 +106,23 @@ class Market:
             for r in rows
         ]
 
+    def _verify(self, chosen: WorkerSpec, task: Task, result: Dict[str, Any]) -> Dict[str, Any]:
+        """验收：工人失败直接判不通过；成功则跑它的确定性验收包。"""
+        if not result.get("ok"):
+            return {
+                "passed": False,
+                "results": [{"id": "worker_ok", "passed": False, "detail": result.get("error", "工人未成功")}],
+                "note": "工人执行失败 -> 托管款全额退回",
+            }
+        rules = VerifyRule.load(chosen.dir / chosen.verify_file)
+        # 产出约定（protocol/verify-spec.md）：文本工人包一层 output.content；结构化工人直接输出对象
+        out = result.get("output")
+        if isinstance(out, dict) and isinstance(out.get("content"), str):
+            output_payload = out["content"]
+        else:
+            output_payload = out
+        return self.verify_engine.run(rules, {"input": task.input, "output_payload": output_payload})
+
     # ---- 主线 ---------------------------------------------------------------
     def submit(
         self,
@@ -115,6 +134,7 @@ class Market:
         task_tags: Optional[List[str]] = None,
     ) -> Task:
         options = options or {}
+        self.registry.maybe_reload()  # 拾取磁盘上的变化（新献纳 / 维护者验收）
 
         # 1. 派单：指名 or 自动（Router v0）
         if worker_id:
@@ -140,32 +160,23 @@ class Market:
         task.state = "ESCROWED"
         self._save_task(task, buyer)
 
-        # 3. 执行（子进程 + 超时）
+        # 3+4. 执行与验收。钱已经托管：这之后的任何意外都必须落到「退款」，绝不停在托管账户里
         task.state = "RUNNING"
         payload = {"task_id": task.task_id, "worker_id": chosen.worker_id, "input": task.input}
         t0 = time.time()
-        result = run_worker(chosen, payload)
-        latency = time.time() - t0
-        task.result = result
-
-        # 4. 验收：工人失败直接退款；成功则跑确定性验收包
-        task.state = "VERIFYING"
-        if not result.get("ok"):
+        try:
+            result = run_worker(chosen, payload)
+            latency = time.time() - t0
+            task.result = result
+            task.state = "VERIFYING"
+            report = self._verify(chosen, task, result)
+        except Exception as e:  # noqa: BLE001 — 见上：托管后的异常一律转为失败退款
+            latency = time.time() - t0
             report = {
                 "passed": False,
-                "results": [{"id": "worker_ok", "passed": False, "detail": result.get("error", "工人未成功")}],
-                "note": "工人执行失败 -> 托管款全额退回",
+                "results": [{"id": "internal_error", "passed": False, "detail": f"{type(e).__name__}: {e}"[:300]}],
+                "note": "执行/验收异常 -> 托管款全额退回",
             }
-        else:
-            rules = VerifyRule.load(chosen.dir / chosen.verify_file)
-            # 产出约定（protocol/verify-spec.md）：文本工人包一层 output.content；结构化工人直接输出对象
-            out = result.get("output")
-            if isinstance(out, dict) and isinstance(out.get("content"), str):
-                payload = out["content"]
-            else:
-                payload = out
-            ctx = {"input": task.input, "output_payload": payload}
-            report = self.verify_engine.run(rules, ctx)
         task.verify_report = report
 
         # 5. 结算 / 退款 + 统计

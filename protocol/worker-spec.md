@@ -26,6 +26,9 @@ workers/<worker_id>/
 | `sla.timeout_s` | int | ✅ | 超时秒数，超时即失败退款 |
 | `verify` | string | ✅ | 验收包文件名（相对本目录） |
 | `author` | string | ✅ | 作者标识，结算入 `author:<author>` 账户 |
+| `requires_model` | string | — | 宣言：所需模型（如 `openai:gpt-4o-mini`），P1 模型网关的派单输入 |
+| `claimed_success_rate` | number | — | 宣言：预估成功率 0–1。只作已验收工人的派单先验，跑单越多实绩权重越大 |
+| `verified` | bool | ✅* | 是否已验收。**缺省为 `false`（fail-closed）**：未验收的工人不进入自动派单，只能接人工指名的任务；由维护者用 `scripts/verify_worker.py` 验收。内置工人显式声明 `verified: true` |
 
 ## 运行时契约
 

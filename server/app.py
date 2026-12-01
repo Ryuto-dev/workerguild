@@ -12,7 +12,7 @@ v0.6.0 新增：
 import sys
 import time
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional
 
 import yaml
 
@@ -24,10 +24,11 @@ from pydantic import BaseModel
 
 from workerguild import units
 from workerguild.auth import UserStore
-from workerguild.contributions import ID_RE, create_worker, load_assets, save_asset
+from workerguild.contributions import ID_RE, create_worker, load_assets, save_asset, validate_capabilities
+from workerguild.ledger import LedgerError
 from workerguild.pipeline import Market
 
-app = FastAPI(title="WorkerGuild · 百工", version="0.6.0")
+app = FastAPI(title="WorkerGuild · 百工", version="0.6.1")
 market = Market()
 users = UserStore(market.data_dir / "users.sqlite")
 
@@ -45,6 +46,7 @@ class SubmitIn(BaseModel):
     goal: str = ""
     content: str
     worker_id: Optional[str] = None
+    tags: List[str] = []  # 任务类型（能力标签）：自动派单必填
 
 
 class UploadIn(BaseModel):
@@ -61,21 +63,20 @@ class UploadIn(BaseModel):
 
 
 def _honor_of(username: str) -> int:
-    """挣得型荣誉币余额：读治理账本，匹配 holder == username 或 <role>:<username>。"""
+    """挣得型荣誉币余额：只认维护者的显式绑定（scripts/bind_honor.py），不按用户名推断。"""
+    holders = set(users.honor_holders(username))
+    if not holders:
+        return 0
     try:
         data = yaml.safe_load(HONOR_LEDGER.read_text(encoding="utf-8")) or {}
     except Exception:
         return 0
-    total = 0
-    for e in data.get("entries", []):
-        holder = str(e.get("holder", ""))
-        if holder == username or holder.endswith(":" + username):
-            total += int(e.get("amount", 0))
-    return total
+    return sum(int(e.get("amount", 0)) for e in data.get("entries", []) if str(e.get("holder", "")) in holders)
 
 
 @app.get("/api/workers")
 def workers():
+    market.registry.maybe_reload()
     return [
         {
             "worker_id": w.worker_id,
@@ -83,6 +84,7 @@ def workers():
             "price": units.fmt(w.price_gongfen),
             "capabilities": w.capabilities,
             "description": w.description,
+            "verified": w.verified,
         }
         for w in market.registry.workers.values()
     ]
@@ -105,6 +107,7 @@ EN_ERRORS = {
     "用户名需 3-32 位字母/数字/下划线/连字符": "Username must be 3-32 chars (letters, digits, _ or -)",
     "密码至少 6 位": "Password must be at least 6 characters",
     "用户名已被注册": "Username already taken",
+    "该用户名为系统保留名": "This username is reserved by the system",
 }
 
 
@@ -155,8 +158,18 @@ def submit(body: SubmitIn, guild_session: Optional[str] = Cookie(None)):
     if not username:
         raise HTTPException(status_code=401, detail="请先登录 / Please sign in first")
     worker_id = body.worker_id if body.worker_id not in (None, "", "auto") else None
+    if not worker_id and not body.tags:
+        # 自动派单必须知道任务是什么：不按任务类型筛选，就只会挑「最便宜且没失败过」的工人
+        raise HTTPException(status_code=400, detail="自动派单需要先选择任务类型 / Choose a task type for auto dispatch")
     try:
-        task = market.submit(goal=body.goal or "(未填写)", content=body.content, worker_id=worker_id, buyer=username)
+        task = market.submit(
+            goal=body.goal or "(未填写)", content=body.content, worker_id=worker_id,
+            buyer=username, task_tags=body.tags or None,
+        )
+    except LedgerError as e:
+        if not str(e).startswith("余额不足"):
+            raise
+        raise HTTPException(status_code=400, detail="余额不足，无法托管 / Insufficient balance for escrow")
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     return {
@@ -173,6 +186,7 @@ def submit(body: SubmitIn, guild_session: Optional[str] = Cookie(None)):
 
 @app.get("/api/assets")
 def assets(guild_session: Optional[str] = Cookie(None)):
+    market.registry.maybe_reload()
     username = users.user_for_token(guild_session)
     stats = market.get_stats()
     return {
@@ -184,6 +198,7 @@ def assets(guild_session: Optional[str] = Cookie(None)):
                 "author": w.author,
                 "requires_model": w.requires_model,
                 "claimed_success_rate": w.claimed_success_rate,
+                "verified": w.verified,
                 "runs": stats.get(w.worker_id, {}).get("runs", 0),
                 "success": stats.get(w.worker_id, {}).get("success", 0),
                 "mine": bool(username) and w.author == username,
@@ -235,16 +250,20 @@ def activity():
 
 @app.post("/api/assets/upload")
 def upload_asset(body: UploadIn, guild_session: Optional[str] = Cookie(None)):
-    """献纳资产：worker 落盘三文件并热加载（立即可接单）；skill/mcp 登记元数据。"""
+    """献纳资产：worker 写入 <state>/uploads/workers/ 并热加载（未验收：仅接人工指名的任务）；skill/mcp 登记元数据。"""
     username = users.user_for_token(guild_session)
     if not username:
         raise HTTPException(status_code=401, detail="请先登录 / Please sign in first")
     caps = [c for c in (body.capabilities or "").replace("，", ",").split(",") if c.strip()]
+    try:
+        caps = validate_capabilities(caps)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
     if body.asset_type == "worker":
         try:
             create_worker(
-                market.workers_dir,
+                market.uploads_dir,
                 worker_id=body.worker_id,
                 display_name=body.display_name,
                 description=body.description,
@@ -255,11 +274,17 @@ def upload_asset(body: UploadIn, guild_session: Optional[str] = Cookie(None)):
                 requires_model=body.requires_model,
                 claimed_success_rate=max(0.01, min(0.99, body.claimed_success_percent / 100.0)),
                 code=body.code,
+                verified=False,
             )
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e))
         market.registry.reload()
-        return {"ok": True, "asset_type": "worker", "worker_id": body.worker_id, "dispatchable": True}
+        if body.worker_id not in market.registry.workers:
+            raise HTTPException(status_code=500, detail="工人已保存但未能加载，请联系维护者")
+        return {
+            "ok": True, "asset_type": "worker", "worker_id": body.worker_id,
+            "dispatchable": True, "auto_dispatch": False,
+        }
 
     if body.asset_type in ("skill", "mcp"):
         if not ID_RE.match(body.worker_id or ""):
@@ -440,6 +465,8 @@ footer{color:var(--gold);font-size:11.5px;letter-spacing:1.2px;text-align:center
     <input id="goal" data-i18n-ph="phGoal">
     <label data-i18n="lbWorker"></label>
     <select id="worker"><option value="auto" data-i18n="autoOpt"></option></select>
+    <label data-i18n="lbTags"></label>
+    <select id="ttags"></select>
     <label data-i18n="lbContent"></label>
     <textarea id="content"># Demo Doc
 ##  Section
@@ -537,7 +564,8 @@ const I18N = {
     logout:"退出", hello:"公民 ",
     e2:"第二条", newTask:"发布任务",
     lbGoal:"任务目标", phGoal:"例如：帮我清理这份 Markdown",
-    lbWorker:"指派工人", autoOpt:"auto · 依宣言与实绩自动派单",
+    lbWorker:"指派工人", autoOpt:"auto · 按任务类型自动派单（仅已验收工人）",
+    lbTags:"任务类型（自动派单按此筛选工人）", unverified:"未验收", errNoTags:"自动派单需要先选择任务类型",
     lbContent:"任务内容（Markdown 文本）",
     submit:"托管并派单",
     e3:"第三条", myTasks:"我的任务",
@@ -557,8 +585,8 @@ const I18N = {
     lbModel:"所需模型（可空）", lbClaim:"预估成功率（%）",
     lbDesc:"说明：能做什么任务", phDesc:"例如：把文档中所有英文单词转为大写",
     lbCaps:"能力标签（逗号分隔）", lbCode:"run.py 代码（工人必填）",
-    btnUpload:"献纳", uploadOk:"已献纳：",
-    uploadHint:"献纳即奉献：资产成为项目公共资产；系统按你的宣言自动派单（亦可人工指名）。v0 为自托管信任模型，公网部署前将加容器沙箱。",
+    btnUpload:"献纳", uploadOk:"已献纳（未验收：维护者审核前只接人工指名的任务）：",
+    uploadHint:"献纳即奉献：资产归入项目公共资产池。新工人为「未验收」——维护者审核前只接人工指名的任务，不参与自动派单。v0 为自托管信任模型：上传的代码在本机直接执行，公网部署前须加容器沙箱。",
     regTitle:"资产名册", regWorkers:"工人（可接单）", regAssets:"Skill / MCP（登记）",
     e6:"第六条", boardTitle:"行会动态 · 双方共见",
     laneRun:"进行中", laneSettled:"已结算", laneRefunded:"已退款",
@@ -577,7 +605,8 @@ const I18N = {
     logout:"Sign out", hello:"Citizen ",
     e2:"Article II", newTask:"New task",
     lbGoal:"Task goal", phGoal:"e.g. Clean up this Markdown",
-    lbWorker:"Assign worker", autoOpt:"auto · dispatch by manifest & track record",
+    lbWorker:"Assign worker", autoOpt:"auto · dispatch by task type (verified workers only)",
+    lbTags:"Task type (auto dispatch filters workers by this)", unverified:"unverified", errNoTags:"Choose a task type for auto dispatch",
     lbContent:"Task content (Markdown)",
     submit:"Escrow & dispatch",
     e3:"Article III", myTasks:"My tasks",
@@ -597,8 +626,8 @@ const I18N = {
     lbModel:"Required model (optional)", lbClaim:"Estimated success rate (%)",
     lbDesc:"Description: what tasks it can do", phDesc:"e.g. Uppercase every English word in a document",
     lbCaps:"Capabilities (comma-separated)", lbCode:"run.py code (required for workers)",
-    btnUpload:"Contribute", uploadOk:"Contributed: ",
-    uploadHint:"To contribute is to give: assets join the project's public pool; dispatch is automatic per your manifest (manual selection also possible). v0 is a self-hosted trust model; a container sandbox lands in P1.",
+    btnUpload:"Contribute", uploadOk:"Contributed (unverified: manual tasks only until a maintainer reviews it): ",
+    uploadHint:"To contribute is to give: assets join the project's public pool. New workers are 'unverified' — until a maintainer reviews them they only take manually named tasks, never auto-dispatch. v0 is a self-hosted trust model: uploaded code runs directly on this machine; a container sandbox is required before any public deployment.",
     regTitle:"Asset registry", regWorkers:"Workers (dispatchable)", regAssets:"Skill / MCP (registry)",
     e6:"Article VI", boardTitle:"Guild progress — visible to both sides",
     laneRun:"In flight", laneSettled:"Settled", laneRefunded:"Refunded",
@@ -617,7 +646,8 @@ const I18N = {
     logout:"Se déconnecter", hello:"Citoyen ",
     e2:"Article II", newTask:"Nouvelle tâche",
     lbGoal:"Objectif de la tâche", phGoal:"ex. Nettoyer ce Markdown",
-    lbWorker:"Ouvrier assigné", autoOpt:"auto · dispatch selon manifeste & résultats",
+    lbWorker:"Ouvrier assigné", autoOpt:"auto · dispatch par type de tâche (ouvriers vérifiés uniquement)",
+    lbTags:"Type de tâche (le dispatch automatique filtre par ce type)", unverified:"non vérifié", errNoTags:"Choisissez un type de tâche pour le dispatch automatique",
     lbContent:"Contenu de la tâche (Markdown)",
     submit:"Séquestrer & déléguer",
     e3:"Article III", myTasks:"Mes tâches",
@@ -637,8 +667,8 @@ const I18N = {
     lbModel:"Modèle requis (facultatif)", lbClaim:"Réussite estimée (%)",
     lbDesc:"Description : quelles tâches", phDesc:"ex. Mettre en majuscules chaque mot anglais",
     lbCaps:"Capacités (séparées par des virgules)", lbCode:"Code run.py (requis pour un ouvrier)",
-    btnUpload:"Contribuer", uploadOk:"Contribué : ",
-    uploadHint:"Contribuer, c'est donner : l'actif rejoint le patrimoine public ; le dispatch est automatique selon votre manifeste (réservation manuelle possible). v0 : confiance auto-hébergée ; bac à sable en P1.",
+    btnUpload:"Contribuer", uploadOk:"Contribué (non vérifié : tâches désignées manuellement jusqu'à revue par un mainteneur) : ",
+    uploadHint:"Contribuer, c'est donner : l'actif rejoint le patrimoine public. Un nouvel ouvrier est « non vérifié » — jusqu'à revue par un mainteneur, il ne reçoit que des tâches désignées manuellement, jamais de dispatch automatique. v0 : confiance auto-hébergée ; le code téléversé s'exécute directement sur cette machine ; un bac à sable conteneur est requis avant tout déploiement public.",
     regTitle:"Registre des actifs", regWorkers:"Ouvriers (dispatchables)", regAssets:"Skill / MCP (registre)",
     e6:"Article VI", boardTitle:"Progression de la guilde — visible des deux côtés",
     laneRun:"En cours", laneSettled:"Réglées", laneRefunded:"Remboursées",
@@ -720,13 +750,19 @@ async function doAuth(kind){
 }
 async function logout(){ await fetch('/api/auth/logout', {method:'POST'}); loadMe(); }
 
+let WORKERS = [];
 async function fillWorkers(){
-  const sel = document.getElementById('worker');
+  const sel = document.getElementById('worker'), tsel = document.getElementById('ttags');
+  const curTag = tsel.value;
   sel.innerHTML = '';
   const auto = document.createElement('option'); auto.value='auto'; auto.textContent=t('autoOpt'); sel.appendChild(auto);
-  const ws = await (await fetch('/api/workers')).json();
-  ws.forEach(w=>{ const o=document.createElement('option'); o.value=w.worker_id;
-    o.textContent=`${w.display_name} · ${w.price}`; sel.appendChild(o); });
+  WORKERS = await (await fetch('/api/workers')).json();
+  WORKERS.forEach(w=>{ const o=document.createElement('option'); o.value=w.worker_id;
+    o.textContent=`${w.display_name} · ${w.price}${w.verified ? '' : ' · ' + t('unverified')}`; sel.appendChild(o); });
+  // 任务类型 = 已验收工人的能力标签：自动派单只在这些工人里选
+  const tags = [...new Set(WORKERS.filter(w=>w.verified).flatMap(w=>w.capabilities))].sort();
+  tsel.innerHTML = tags.map(x=>`<option value="${x}">${x}</option>`).join('') || `<option value="">—</option>`;
+  if (tags.includes(curTag)) tsel.value = curTag;
 }
 
 function toggleType(){
@@ -747,7 +783,7 @@ async function uploadAsset(){
 async function loadAssets(){
   const d = await (await fetch('/api/assets')).json();
   document.getElementById('regworkers').innerHTML = d.workers.map(w =>
-    `<span class="pill">${w.display_name} · ${w.price}${w.mine ? ' ★' : ''}</span>`).join(' ') ||
+    `<span class="pill">${w.display_name} · ${w.price}${w.verified ? '' : ' · ' + t('unverified')}${w.mine ? ' ★' : ''}</span>`).join(' ') ||
     `<div class="empty">—</div>`;
   document.getElementById('regassets').innerHTML = d.registry.length
     ? d.registry.map(a => `<span class="pill">${a.type.toUpperCase()} · ${a.name}</span>`).join(' ')
@@ -768,12 +804,14 @@ function renderSteps(finalOk){
 
 async function go(){
   const out=document.getElementById('out'), b=document.getElementById('goBtn');
+  const wid=document.getElementById('worker').value, tag=document.getElementById('ttags').value;
+  if(wid==='auto' && !tag){ alert(t('errNoTags')); return; }
   b.disabled=true; out.textContent=t('running');
   document.getElementById('stepsbox').style.display='none';
   const r=await fetch('/api/tasks',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({goal:document.getElementById('goal').value,
       content:document.getElementById('content').value,
-      worker_id:document.getElementById('worker').value})});
+      worker_id:wid, tags: wid==='auto' ? [tag] : []})});
   const d=await r.json(); b.disabled=false;
   if(!r.ok){ out.textContent=(d.detail||t('failSubmit')); return; }
   const finalOk = d.state==='SETTLED';

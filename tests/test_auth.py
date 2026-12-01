@@ -60,3 +60,31 @@ def test_passwords_are_salted_hashes(tmp_path):
     rows = u.conn.execute("SELECT pw_hash, salt FROM users WHERE username IN ('dave','erin')").fetchall()
     assert rows[0][0] != rows[1][0]  # 相同口令、不同盐 -> 不同散列
     assert "passwd12" not in rows[0][0]
+
+
+def test_reserved_usernames_rejected(tmp_path):
+    """账本内部账户名（escrow/platform/mint）不可注册，否则同名用户的钱包就是这些账户。"""
+    u = UserStore(tmp_path / "users.sqlite")
+    for name in ("platform", "escrow", "mint"):
+        try:
+            u.register(name, "passwd12")
+            assert False, f"应当拒绝保留用户名: {name}"
+        except ValueError:
+            pass
+    u.register("platform-worker", "passwd12")  # 仅精确匹配，前缀相同的名字不受影响
+
+
+def test_honor_requires_explicit_binding(tmp_path):
+    """荣誉币只认维护者的显式绑定：仅凭用户名与账本 holder 同名/同后缀不能冒领显示。"""
+    u = UserStore(tmp_path / "users.sqlite")
+    u.register("xiaofango", "passwd12")
+    assert u.honor_holders("xiaofango") == []
+    try:
+        u.bind_honor("founder:xiaofango", "ghost-account")  # 账户不存在
+        assert False, "不应绑定到不存在的账户"
+    except ValueError:
+        pass
+    u.bind_honor("founder:xiaofango", "xiaofango")
+    assert u.honor_holders("xiaofango") == ["founder:xiaofango"]
+    u.register("impostor", "passwd12")
+    assert u.honor_holders("impostor") == []

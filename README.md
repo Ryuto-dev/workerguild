@@ -66,6 +66,21 @@ Or with Make: `make install && make demo && make test`.
 
 Optional: set `GUILD_LLM_API_KEY` (+ `GUILD_LLM_BASE_URL`, `GUILD_LLM_MODEL`) to activate the LLM-powered `doc-translate` worker. Without it, that worker fails gracefully and the task is refunded — itself a demo of the refund path.
 
+## Inside the web app
+
+`uvicorn server.app:app` starts a multi-user platform (register / sign in; trilingual UI: 中文 · EN · FR):
+
+- **Articles I–IV** — citizen registry, task submission, task history, result with a six-step workflow stepper.
+- **Article V · Contribute** — upload your own worker (an executable `run.py`) or register a Skill / MCP, with a manifest: what tasks it does, which model it needs, your estimated success rate.
+- **Article VI · Guild board** — progress visible to both sides: platform stats, a three-lane task board, and your own workers' actual vs. claimed success rate.
+
+Two rules keep the marketplace honest:
+
+- **Auto-dispatch filters by task type and only considers verified workers.** A newly uploaded worker is *unverified*: it takes manually named tasks only, until a maintainer reviews it (`scripts/verify_worker.py`). A self-reported success rate never buys auto-dispatch.
+- **The wallet shows two coins** — circulating WorkerCoins (brass) and honor coins (silver); the latter is shown only for accounts explicitly bound by a maintainer (`scripts/bind_honor.py`).
+
+> ⚠️ Uploaded worker code runs in a subprocess **without a sandbox**. Run v0 on localhost or a trusted self-hosted machine only — see [SECURITY.md](SECURITY.md).
+
 ## Repository layout
 
 ```

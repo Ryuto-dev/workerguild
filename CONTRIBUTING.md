@@ -21,7 +21,7 @@ python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
 
-pytest                              # run the suite (19 tests)
+pytest                              # run the suite
 python scripts/demo.py              # watch the mainline run end-to-end
 uvicorn server.app:app --reload     # web form at http://127.0.0.1:8000
 ```
@@ -41,6 +41,7 @@ Ground rules:
 2. **Text workers wrap output in `output.content`** (string); structured workers return the object directly (no top-level string `content` key). See [protocol/verify-spec.md](protocol/verify-spec.md).
 3. **Prices are integer gongfen** (1 WorkerCoin = 10⁶ gongfen). Be honest with `sla.timeout_s`.
 4. **Unknown verify rule ids fail closed** — never rely on a rule the engine doesn't have.
+5. **Uploaded workers start unverified.** They only take manually named tasks until a maintainer reviews the code and its acceptance package (`python scripts/verify_worker.py --worker <id>`). A self-reported success rate never buys auto-dispatch.
 
 Add tests for your worker to `tests/test_pipeline.py` (see existing examples), then run `pytest`.
 
@@ -85,7 +86,7 @@ python -m venv .venv
 .venv\Scripts\activate              # macOS/Linux: source .venv/bin/activate
 pip install -e ".[dev]"
 
-pytest                              # 跑测试（19 个）
+pytest                              # 跑测试
 python scripts/demo.py              # 看主线端到端运行
 uvicorn server.app:app --reload     # Web 表单 http://127.0.0.1:8000
 ```
@@ -105,6 +106,7 @@ workers/<你的工人id>/
 2. **文本类工人把产物包在 `output.content`**（字符串）；结构化工人直接返回对象（不得使用顶层字符串字段 `content`）。见 [protocol/verify-spec.md](protocol/verify-spec.md)。
 3. **定价用整数工分**（1 工人币 = 10⁶ 工分），`sla.timeout_s` 要诚实。
 4. **未知验收规则一律判不通过**——不要依赖引擎没有的规则。
+5. **上传的工人初始为「未验收」**：维护者审核代码与验收包（`python scripts/verify_worker.py --worker <id>`）之前，只接人工指名的任务；自报的成功率换不来自动派单。
 
 在 `tests/test_pipeline.py` 里给你的工人加测试（参考现有例子），然后 `pytest`。
 

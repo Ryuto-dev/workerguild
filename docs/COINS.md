@@ -2,7 +2,7 @@
 
 > 目标读者：用户、工人作者、管理员、维护者。看完这张表就懂，不需要读框架全文。
 
-> 🎨 挣得贡献者的实体表彰——**先驱系列荣誉币**（正面计算机先驱、背面你的昵称）设计与铸造见 [../governance/honor-coins/README.md](../governance/honor-coins/README.md)。
+> 🎨 挣得贡献者的实体表彰——**共和银币**（正面大卫油画《拿破仑翻越阿尔卑斯山》，反面嘉禾环抱、镌刻持有人 ID）设计与铸造见 [../governance/honor-coins/README.md](../governance/honor-coins/README.md)。网页钱包里的荣誉币只对维护者显式绑定过的账户显示（`scripts/bind_honor.py`），不按用户名推断。
 
 ## 一句话版本
 

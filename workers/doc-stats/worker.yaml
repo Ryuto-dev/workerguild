@@ -12,3 +12,4 @@ sla:
   timeout_s: 20
 verify: verify.yaml
 author: founder
+verified: true

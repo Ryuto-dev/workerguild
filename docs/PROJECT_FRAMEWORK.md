@@ -1,4 +1,4 @@
-# WorkerHub（工人平台）项目框架
+# WorkerGuild · 百工 — 项目框架
 
 > 版本：v0.7 草案 · 2026-11-30 · 状态：待评审
 > v0.7 变更：新增双币速览（docs/COINS.md）与治理借鉴清单（docs/INSPIRATIONS.md）

@@ -26,6 +26,9 @@
       "properties": {"timeout_s": {"type": "integer", "minimum": 1}}
     },
     "verify": {"type": "string"},
-    "author": {"type": "string"}
+    "author": {"type": "string"},
+    "requires_model": {"type": "string"},
+    "claimed_success_rate": {"type": "number", "minimum": 0, "maximum": 1},
+    "verified": {"type": "boolean", "default": false}
   }
 }
