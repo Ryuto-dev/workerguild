@@ -27,7 +27,10 @@ def main():
     ap.add_argument("--list", action="store_true", help="列出现有绑定")
     args = ap.parse_args()
 
-    store = UserStore(Path(args.state) / "users.sqlite")
+    db = Path(args.state) / "users.sqlite"
+    if not db.exists():
+        sys.exit(f"找不到平台数据目录（{db}）：请先启动一次服务，或用 --state 指定")
+    store = UserStore(db)
     if args.list:
         rows = store.list_honor_bindings()
         print("\n".join(f"{h} -> {u}" for h, u in rows) or "(no bindings)")
