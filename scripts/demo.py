@@ -9,7 +9,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from workerguild import units
+from workerguild.cli import utf8_console
 from workerguild.pipeline import Market
+
+utf8_console()  # 控制台输出固定 UTF-8：cp1252 的 Windows 上打印中文不再崩溃
 
 MESSY = """# WorkerGuild 演示文档  
 ##  介绍

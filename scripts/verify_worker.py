@@ -16,8 +16,11 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from workerguild.cli import utf8_console  # noqa: E402
+
 
 def main():
+    utf8_console()
     ap = argparse.ArgumentParser(description="验收或撤销验收一个已上传的工人")
     ap.add_argument("--worker", required=True, help="工人 ID（其目录名）")
     ap.add_argument("--state", default="state", help="平台数据目录（默认 state）")

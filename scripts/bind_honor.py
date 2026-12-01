@@ -15,9 +15,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from workerguild.auth import UserStore  # noqa: E402
+from workerguild.cli import utf8_console  # noqa: E402
 
 
 def main():
+    utf8_console()
     ap = argparse.ArgumentParser(description="把荣誉账本的 holder 绑定到平台账户")
     ap.add_argument("--holder", help="荣誉账本里的 holder，如 founder:xiaofango")
     ap.add_argument("--account", help="已注册的平台账户名")

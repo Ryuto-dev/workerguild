@@ -13,8 +13,11 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from workerguild.cli import utf8_console
 from workerguild.payout import allocate, weights
 from workerguild.units import GONGFEN_PER_COIN, fmt
+
+utf8_console()  # 控制台输出固定 UTF-8：cp1252 的 Windows 上打印中文不再崩溃
 
 DEFAULT_LEDGER = Path(__file__).resolve().parent.parent / "governance" / "honor_ledger.yaml"
 

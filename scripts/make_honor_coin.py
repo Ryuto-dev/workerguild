@@ -20,6 +20,10 @@ import sys
 from pathlib import Path
 from xml.dom import minidom
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from workerguild.cli import utf8_console  # noqa: E402
+
 TYPE_LABELS = {
     "earned": "挣得型 · SOULBOUND",
     "commemorative": "纪念型 · COMMEMORATIVE",
@@ -157,6 +161,7 @@ def esc(s: str) -> str:
 
 
 def main():
+    utf8_console()
     ap = argparse.ArgumentParser(description="Mint a Republican Silver honor coin (SVG, warlord-dollar style).")
     ap.add_argument("--nickname", required=True, help="holder ID engraved on the reverse")
     ap.add_argument("--serial", required=True, help="serial number, e.g. 000001")

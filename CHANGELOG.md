@@ -23,6 +23,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](
 
 ### Fixed
 - **Windows / non-UTF-8 consoles**: the runner pins UTF-8 for the worker's stdin/stdout (`encoding="utf-8"` + `PYTHONIOENCODING`). Previously any task containing text outside the console code page raised `UnicodeEncodeError` on cp1252 systems — this is why every Windows CI job failed.
+- **CLI scripts pin the console to UTF-8** (`workerguild.cli.utf8_console`): `scripts/demo.py` crashed with `UnicodeEncodeError` on cp1252 consoles as soon as it printed a Chinese heading.
 - **Unverified uploads never auto-dispatched.** A worker that returned its input unchanged and claimed a 99% success rate used to win every auto-dispatched task and get paid. `verified` defaults to `false`; a maintainer admits a worker with `scripts/verify_worker.py`.
 - **Auto-dispatch requires a task type.** The form gained a "task type" selector; `/api/tasks` rejects tag-less auto dispatch instead of picking the cheapest worker regardless of the task.
 - **Malformed capability tags rejected** and manifests are written with `yaml.safe_dump`. A tag containing a newline used to produce an unparseable `worker.yaml` that made the server unbootable.
